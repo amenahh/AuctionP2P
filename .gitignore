@@ -2,3 +2,4 @@
 struct_mess.dSYM/*
 *.o
 *.dSYM
+sync.sh

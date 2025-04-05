@@ -6,49 +6,61 @@
 
 #include "../utils/struct_mess.h"
 
-// Une fonction struct -> buffer
+
 int struct2buf(message m, char *buf)
 {
+    // & Pour les champs d'un octet pas nécessaire de mettre en big-endian
     int index = 0;
-
+    // Code
     memcpy(buf + index, &m.code, sizeof(uint8_t));
     index += sizeof(uint8_t);
-
-    memcpy(buf + index, &m.id, sizeof(uint16_t));
+    // ID
+    uint16_t id_be = htons(m.id);
+    memcpy(buf + index, &id_be, sizeof(uint16_t));
     index += sizeof(uint16_t);
-
+    // Longueur du message
     memcpy(buf + index, &m.lmess, sizeof(uint8_t));
     index += sizeof(uint8_t);
-
+    // Longueur de la signature
     memcpy(buf + index, &m.lsig, sizeof(uint8_t));
     index += sizeof(uint8_t);
-
-    memcpy(buf + index, m.mess, strlen(m.mess) + 1); // Inclure le '\0'
+    // Message
+    memcpy(buf + index, m.mess, strlen(m.mess) + 1);
     index += strlen(m.mess) + 1;
-
-    memcpy(buf + index, m.sig, strlen(m.sig) + 1); // Inclure le '\0'
+    // Signature
+    memcpy(buf + index, m.sig, strlen(m.sig) + 1);
     index += strlen(m.sig) + 1;
-
-    memcpy(buf + index, &m.nb, sizeof(uint16_t));
+    // Nombre de pairs (qui signe ou qui abandonne la vente)
+    uint16_t nb_be = htons(m.nb);
+    memcpy(buf + index, &nb_be, sizeof(uint16_t));
     index += sizeof(uint16_t);
-
-    memcpy(buf + index, &m.numv, sizeof(uint32_t));
+    // Numéro de la vente
+    uint32_t numv_be = htonl(m.numv);
+    memcpy(buf + index, &numv_be, sizeof(uint32_t));
     index += sizeof(uint32_t);
-
-    memcpy(buf + index, &m.prix, sizeof(uint32_t));
+    // Prix de la vente
+    uint32_t prix_be = htonl(m.prix);
+    memcpy(buf + index, &prix_be, sizeof(uint32_t));
     index += sizeof(uint32_t);
-
-    memcpy(buf + index, m.ip, sizeof(m.ip)); // Copier directement le tableau
-    index += sizeof(m.ip);
-
-    memcpy(buf + index, &m.port, sizeof(uint16_t));
+    // Adresse IP
+    uint16_t ip_be[8];
+    for (int i = 0; i < 7; i++)
+    {
+        ip_be[i] = htons(m.ip[i]);
+    }
+    memcpy(buf + index, ip_be, sizeof(ip_be));
+    index += sizeof(ip_be);
+    // Port
+    uint16_t port_be = htons(m.port);
+    memcpy(buf + index, &port_be, sizeof(uint16_t));
     index += sizeof(uint16_t);
-
-    memcpy(buf + index, m.cle, strlen(m.cle) + 1); // Inclure le '\0'
+    // Clé
+    memcpy(buf + index, m.cle, strlen(m.cle) + 1);
     index += strlen(m.cle) + 1;
 
     return index;
 }
+
 void print_message(message m)
 {
     printf("code: %d\n", m.code);
@@ -81,7 +93,7 @@ void initialize_message(message *m)
     m->port = 0;
     m->cle[0] = '\0';
 }
-// Une fonction buffer -> struct
+
 message buf2struct(char *buffer)
 {
     message m;
@@ -90,7 +102,9 @@ message buf2struct(char *buffer)
     memcpy(&m.code, buffer + index, sizeof(uint8_t));
     index += sizeof(uint8_t);
 
-    memcpy(&m.id, buffer + index, sizeof(uint16_t));
+    uint16_t id_be;
+    memcpy(&id_be, buffer + index, sizeof(uint16_t));
+    m.id = ntohs(id_be); // Conversion en little-endian
     index += sizeof(uint16_t);
 
     memcpy(&m.lmess, buffer + index, sizeof(uint8_t));
@@ -99,35 +113,47 @@ message buf2struct(char *buffer)
     memcpy(&m.lsig, buffer + index, sizeof(uint8_t));
     index += sizeof(uint8_t);
 
-    strcpy(m.mess, buffer + index); // Copier la chaîne avec le '\0'
+    strcpy(m.mess, buffer + index);
     index += strlen(m.mess) + 1;
 
-    strcpy(m.sig, buffer + index); // Copier la chaîne avec le '\0'
+    strcpy(m.sig, buffer + index);
     index += strlen(m.sig) + 1;
 
-    memcpy(&m.nb, buffer + index, sizeof(uint16_t));
+    uint16_t nb_le;
+    memcpy(&nb_le, buffer + index, sizeof(uint16_t));
+    m.nb = ntohs(nb_le);
     index += sizeof(uint16_t);
 
-    memcpy(&m.numv, buffer + index, sizeof(uint32_t));
+    uint32_t numv_le;
+    memcpy(&numv_le, buffer + index, sizeof(uint32_t));
+    m.numv = ntohl(numv_le);
     index += sizeof(uint32_t);
 
-    memcpy(&m.prix, buffer + index, sizeof(uint32_t));
+    uint32_t prix_le;
+    memcpy(&prix_le, buffer + index, sizeof(uint32_t));
+    m.prix = ntohl(prix_le);
     index += sizeof(uint32_t);
 
-    memcpy(m.ip, buffer + index, sizeof(m.ip)); // Copier directement le tableau
+    uint16_t ip_le[8];
+    memcpy(ip_le, buffer + index, sizeof(ip_le));
+    for (int i = 0; i < 7; i++)
+    {
+        m.ip[i] = ntohs(ip_le[i]);
+    }
     index += sizeof(m.ip);
 
-    memcpy(&m.port, buffer + index, sizeof(uint16_t));
+    uint16_t port_le;
+    memcpy(&port_le, buffer + index, sizeof(uint16_t));
+    m.port = ntohs(port_le);
     index += sizeof(uint16_t);
 
-    strcpy(m.cle, buffer + index); // Copier la chaîne avec le '\0'
+    strcpy(m.cle, buffer + index);
     index += strlen(m.cle) + 1;
 
     return m;
 }
 
-// Étape 1 du processus de consensus
-message processus_consensus_mess1(char *mess, char *sig, uint16_t id)
+message processus_consensus_mess1(uint16_t id, char *mess, char *sig)
 {
     message m;
     initialize_message(&m);
@@ -141,9 +167,8 @@ message processus_consensus_mess1(char *mess, char *sig, uint16_t id)
     return m;
 }
 
-// Étape 4 du processus de consensus
-// TODO: à revoir je crois j'ai pas capté cette partie
-message processus_consensus_mess4(char *mess, char *sig, uint16_t nb)
+// TODO: à revoir je crois j'ai pas capté cette partie, il faut concaténer d'autre message au message de base
+message processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
 {
     message m;
     initialize_message(&m);
@@ -164,12 +189,35 @@ message processus_consensus_mess4(char *mess, char *sig, uint16_t nb)
 
     return m;
 }
-int main()
+
+message rejoindre_enchere_mess1()
 {
-    message m = processus_consensus_mess1("Hello", "Signature", 123);
-    char buffer[sizeof(message)];
-    struct2buf(m, buffer);
-    message m2 = buf2struct(buffer);
-    print_message(m2);
-    return 0;
+    message m;
+    initialize_message(&m);
+    m.code = 3;
+    return m;
+}
+
+message rejoindre_enchere_mess3(uint16_t id, uint16_t ip[8], uint16_t port)
+{
+    message m;
+    initialize_message(&m);
+    m.code = 4;
+    m.id = id;
+    memcpy(m.ip, ip, sizeof(m.ip));
+    m.port = port;
+
+    return m;
+}
+
+message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port)
+{
+    message m;
+    initialize_message(&m);
+    m.code = 5;
+    m.id = id;
+    memcpy(m.ip, ip, sizeof(m.ip));
+    m.port = port;
+
+    return m;
 }
