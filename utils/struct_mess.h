@@ -24,4 +24,23 @@ typedef struct
     char cle[CLE_SIZE]; // clé
 } message;
 
+/* Fonction de transformation structure -> buffer.*/
+int struct2buf(message m, char *buf);
+/* Fonction de debuggage, affichage du message à partir de la structure.*/
+void print_message(message m);
+/* Initialisation de la structure message avec que des 0.*/
+void initialize_message(message *m);
+/* Fonction de transformation buffer -> structure. */
+message buf2struct(char *buffer);
+/* Fonction de constitution du message de l'étape 1 du processus de consensus. */
+message processus_consensus_mess1(uint16_t id, char *mess, char *sig);
+/* Fonction de constitution du message de l'étape 4 du processus de consensus. */
+message processus_consensus_mess4(uint16_t nb, char *mess, char *sig);
+/* Fonction de constitution du message de l'étape 1 pour rejoindre une enchère. */
+message rejoindre_enchere_mess1();
+/* Fonction de constitution du message de l'étape 3 pour rejoindre une enchère. */
+message rejoindre_enchere_mess3(uint16_t id, uint16_t ip[8], uint16_t port);
+/* Fonction de constitution du message de l'étape 4 pour rejoindre une enchère. */
+message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port);
+
 #endif

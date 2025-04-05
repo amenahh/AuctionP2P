@@ -1,4 +1,4 @@
-SRC = src/struct_mess.c
+SRC = src/struct_mess.c src/auction.c
 EXEC = auction
 
 all: $(EXEC)
