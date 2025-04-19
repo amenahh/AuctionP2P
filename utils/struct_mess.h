@@ -24,23 +24,49 @@ typedef struct
     char cle[CLE_SIZE]; // clé
 } message;
 
-/* Fonction de transformation structure -> buffer.*/
+/**
+ * Transforme un message en buffer (sérialisation)
+ * @param m strcuture à sérialiser 
+ * @param buf buffer à remplir
+ * @return taille de du buffer (données)
+ */
 int struct2buf(message m, char *buf);
-/* Fonction de debuggage, affichage du message à partir de la structure.*/
-void print_message(message m);
-/* Initialisation de la structure message avec que des 0.*/
-void initialize_message(message *m);
-/* Fonction de transformation buffer -> structure. */
-message buf2struct(char *buffer);
-/* Fonction de constitution du message de l'étape 1 du processus de consensus. */
-message processus_consensus_mess1(uint16_t id, char *mess, char *sig);
-/* Fonction de constitution du message de l'étape 4 du processus de consensus. */
-message processus_consensus_mess4(uint16_t nb, char *mess, char *sig);
-/* Fonction de constitution du message de l'étape 1 pour rejoindre une enchère. */
-message rejoindre_enchere_mess1();
-/* Fonction de constitution du message de l'étape 3 pour rejoindre une enchère. */
-message rejoindre_enchere_mess3(uint16_t id, uint16_t ip[8], uint16_t port);
-/* Fonction de constitution du message de l'étape 4 pour rejoindre une enchère. */
-message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port);
 
+/**
+ * Fonction de débogage qui permet de faire du pretty printing pour les strustures 
+ * @param m Pointeur ver la structure message à afficher
+ */
+void print_message(message* m);
+
+/**
+ * Initialise une strcuture messages avec des valeurs par défaut
+ * @param m Pointeur vers une structure message à initialiser
+ */
+void initialize_message(message *m);
+
+/**
+ * Transfome un buffer en un message (désérialisation)
+ * @param buffer Buffer contenant les données sérialisées
+ * @param len Pointeur vers un entier pour stocker la taille de la structure construite
+ * @return Le message construit avec les données désérialisés 
+ */
+message buf2struct(char *buffer, int *len);
+
+/**
+ * Transforme un tableau de structures message en un buffer pour envoi UDP
+ * @param msgs Tableau de structures message à sérialiser
+ * @param count Nombre de messages dans le tableau
+ * @param buffer Buffer de sortie qui contiendra les données sérialisées
+ * @return La taille totale des données écrites dans le buffer
+ */
+int structs2buf(message *msgs, int count, char *buffer);
+
+/**
+ * Transforme un buffer en un tableau de structures message
+ * @param buffer Buffer contenant les données sérialisées
+ * @param count Pointeur vers un entier qui recevra le nombre de messages dans le buffer
+ * @param lenbuffer taille du buffer
+ * @return Tableau de structures message (alloué avec un malloc)
+ */
+message *buf2structs(char *buffer, int *count, int lenbuffer);
 #endif
