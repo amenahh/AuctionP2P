@@ -220,7 +220,7 @@ int establish_connection_with_peer(AuctionSystem *sys, int sockfd, const message
     // uint16_t my_ip[8];                                                    // TODO: Get our actual IP
     // message my_info = rejoindre_enchere_mess4(sys->self_id, sys->peers[0].ip, 1234); // Example port
     message my_info = rejoindre_enchere_mess4_bis(sys->self_id, sys->peers[0].ip, sys->peers[0].port);
-
+print_message(my_info);
     char info_buffer[sizeof(message)];
     struct2buf(my_info, info_buffer);
     printf("info_buffer: %s\n", info_buffer);
