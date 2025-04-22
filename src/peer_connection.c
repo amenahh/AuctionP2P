@@ -205,7 +205,7 @@ int establish_connection_with_peer(AuctionSystem *sys, int sockfd, const message
     memcpy(&peer_addr.sin6_addr, peer_info->ip, 16);
 
     peer_addr.sin6_port = htons(peer_info->port);
-
+    peer_addr.sin6_scope_id = if_nametoindex("eth0");
     if (connect(tcp_sock, (struct sockaddr *)&peer_addr, sizeof(peer_addr)) < 0)
     {
         printf("Failed to connect to peer\n");
