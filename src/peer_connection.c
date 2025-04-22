@@ -322,9 +322,15 @@ int handle_peer_join(AuctionSystem *sys, int sockfd)
             char recv_buffer[sizeof(message)];
 
             ssize_t len = recvfrom(sockfd, recv_buffer, sizeof(recv_buffer), 0, (struct sockaddr *)&responder_addr, &addr_len);
+            
+          
+
             if (len > 0)
             {
                 message response = buf2struct(recv_buffer);
+                char ip_received_str[INET6_ADDRSTRLEN];
+                inet_ntop(AF_INET6, response.ip, ip_received_str, sizeof(ip_received_str));
+                printf("Received peer IP: %s\n", ip_received_str);
                 print_message(response);
                 if (response.code == 4)
                 { // Peer info response
@@ -574,6 +580,11 @@ int main()
                         struct2buf(response, response_buffer);
 
                         // Send response directly to the new peer
+                        /**A SUPPPPP */
+                        char ip_str[INET6_ADDRSTRLEN];
+inet_ntop(AF_INET6, &sys.peers[0].ip, ip_str, sizeof(ip_str));
+printf("Sending IP to peer: %s\n", ip_str);
+
                         if (sendto(udp_sock, response_buffer, sizeof(response_buffer), 0,
                                    (struct sockaddr *)&sender_addr, addr_len) < 0)
                         {
