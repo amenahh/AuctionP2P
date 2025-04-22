@@ -6,10 +6,10 @@
 
 #include "../utils/messages.h"
 
+// & processus de consensus
 // Message envoyé par tous les pairs au superviseur
 message processus_consensus_mess1(uint16_t id, char *mess, char *sig)
 {
-
     message m;
     initialize_message(&m);
     m.code = 1;
@@ -73,6 +73,7 @@ message message_code_only(uint8_t code)
     return m;
 }
 
+// & rejoindre une enchere
 message rejoindre_enchere_mess1()
 {
     return message_code_only(3);
@@ -86,19 +87,6 @@ message rejoindre_enchere_mess3(uint16_t id, uint16_t ip[8], uint16_t port)
     m.id = id;
     memcpy(m.ip, ip, sizeof(m.ip));
     m.port = port;
-
-    return m;
-}
-
-message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port, char* cle)
-{
-    message m;
-    initialize_message(&m);
-    m.code = 5;
-    m.id = id;
-    memcpy(m.ip, ip, sizeof(m.ip));
-    m.port = port;
-    strcpy(m.cle,cle);
 
     return m;
 }
@@ -118,23 +106,97 @@ message identifiant_non_valide(uint16_t id)
     return m;
 }
 
-message rejoindre_enchere_mess5(uint16_t id, uint16_t ip[8], uint16_t port)
+message suffixe_info(uint16_t id, uint16_t ip[8], uint16_t port, char *cle)
 {
     message m;
     initialize_message(&m);
-    m.code = 6;
     m.id = id;
     memcpy(m.ip, ip, sizeof(m.ip));
     m.port = port;
+    strcpy(m.cle, cle);
+    return m;
+}
+
+message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port, char *cle)
+{
+    message m = suffixe_info(id, ip, port, cle);
+    m.code = 5;
 
     return m;
 }
 
+message rejoindre_enchere_mess5(uint16_t id, uint16_t ip[8], uint16_t port, char *cle)
+{
+    message m = suffixe_info(id, ip, port, cle);
+    m.code = 6;
+    return m;
+}
 
-// message* rejoindre_enchere_mess6(uint16_t id, uint16_t ip[8], uint16_t port, uint16_t nb)
-// {
-//     message* m = malloc(sizeof(message)*(nb+1));
-//     initialize_message(m);
-    
+message *rejoindre_enchere_mess6(uint16_t id, uint16_t ip[8], uint16_t port, uint16_t nb)
+{
+    message *msgs = malloc(sizeof(message) * (nb + 1));
+    if (msgs == NULL)
+    {
+        perror("malloc");
+        return NULL;
+    }
+    for (int i = 0; i < nb + 1; i++)
+    {
+        initialize_message(&msgs[i]);
+    }
+    int index = 0;
+    msgs[0].code = 7;
+    msgs[0].id = id;
+    memcpy(msgs[0].ip, ip, sizeof(msgs[0].ip));
+    msgs[0].port = port;
+    msgs[0].nb = nb;
 
-// }
+    index++;
+
+    while (index <= nb)
+    {
+        printf("Index : %d\n", index);
+        message m = suffixe_info(index, (uint16_t[]){1, 1, 1, 1, 1, 1, 1, 1}, 23, "cle");
+        msgs[index] = m;
+        index++;
+    }
+
+    printf("Index : %d\n", index);
+
+    return msgs;
+}
+
+// & éroulement d'une vente
+message initier_vente(uint16_t id, uint32_t numv, uint32_t prix)
+{
+    message m;
+    m.code = 8;
+    m.id = id;
+    m.numv = numv;
+    m.prix = prix;
+
+    return m;
+}
+
+message encherir_vente(uint16_t id, uint32_t numv, uint32_t prix)
+{
+    message m;
+    m.code = 9;
+    m.id = id;
+    m.numv = numv;
+    m.prix = prix;
+
+    return m;
+}
+
+// TODO : revoir ça (page 7)
+message encherir_superviseur(uint16_t id, uint32_t numv, uint32_t prix)
+{
+    message m;
+    m.code = 10;
+    m.id = id;
+    m.numv = numv;
+    m.prix = prix;
+
+    return m;
+}

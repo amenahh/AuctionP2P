@@ -79,4 +79,7 @@ message identifiant_valide();
  */
 message identifiant_non_valide(uint16_t id);
 
+message *rejoindre_enchere_mess6(uint16_t id, uint16_t ip[8], uint16_t port, uint16_t nb);
+
+message suffixe_info(uint16_t id, uint16_t ip[8], uint16_t port, char *cle);
 #endif

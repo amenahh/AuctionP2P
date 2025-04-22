@@ -8,7 +8,17 @@
 
 int struct2buf(message m, char *buf)
 {
+    if (buf == NULL)
+        return -1;
+
+    // Vérifier la taille des champs avant copie
+    if (m.lmess >= MESS_SIZE || m.lsig >= SIG_SIZE)
+    {
+        return -1;
+    }
+
     // & Pour les champs d'un octet pas nécessaire de mettre en big-endian
+    memset(buf, 0, MESS_SIZE);
     int index = 0;
     // Code
     memcpy(buf + index, &m.code, sizeof(uint8_t));
@@ -60,79 +70,85 @@ int struct2buf(message m, char *buf)
     return index;
 }
 
-void print_message(message *msg) {
+void print_message(message *msg)
+{
     printf("+----------------------+-----------------------------------------+\n");
     printf("| Field                | Value                                   |\n");
     printf("+----------------------+-----------------------------------------+\n");
-    
+
     // Affiche le code seulement s'il n'est pas 0
     if (msg->code != 0)
         printf("| code                 | %-39u |\n", msg->code);
-    
+
     // Affiche l'ID seulement s'il n'est pas 0
     if (msg->id != 0)
         printf("| id                   | %-39u |\n", msg->id);
-    
+
     // Affiche lmess et le message seulement si lmess n'est pas 0
-    if (msg->lmess != 0) {
+    if (msg->lmess != 0)
+    {
         printf("| lmess                | %-39u |\n", msg->lmess);
-        
+
         // Affiche le message avec une terminaison correcte
-        char mess_display[MESS_SIZE+1];
+        char mess_display[MESS_SIZE + 1];
         strncpy(mess_display, msg->mess, msg->lmess);
         mess_display[msg->lmess] = '\0';
         printf("| mess                 | %-39.39s |\n", mess_display);
     }
-    
+
     // Affiche lsig et la signature seulement si lsig n'est pas 0
-    if (msg->lsig != 0) {
+    if (msg->lsig != 0)
+    {
         printf("| lsig                 | %-39u |\n", msg->lsig);
-        
+
         // Affiche la signature avec une terminaison correcte
-        char sig_display[SIG_SIZE+1];
+        char sig_display[SIG_SIZE + 1];
         strncpy(sig_display, msg->sig, msg->lsig);
         sig_display[msg->lsig] = '\0';
         printf("| sig                  | %-39.39s |\n", sig_display);
     }
-    
+
     // Affiche nb seulement s'il n'est pas 0
     if (msg->nb != 0)
         printf("| nb                   | %-39u |\n", msg->nb);
-    
+
     // Affiche numv seulement s'il n'est pas 0
     if (msg->numv != 0)
         printf("| numv                 | %-39u |\n", msg->numv);
-    
+
     // Affiche prix seulement s'il n'est pas 0
     if (msg->prix != 0)
         printf("| prix                 | %-39u |\n", msg->prix);
-    
+
     // Vérifie si l'adresse IP n'est pas composée que de 0
     int ip_is_zero = 1;
-    for (int i = 0; i < 8; i++) {
-        if (msg->ip[i] != 0) {
+    for (int i = 0; i < 8; i++)
+    {
+        if (msg->ip[i] != 0)
+        {
             ip_is_zero = 0;
             break;
         }
     }
-    
+
     // Affiche l'adresse IP seulement si elle n'est pas composée que de zéros
-    if (!ip_is_zero) {
+    if (!ip_is_zero)
+    {
         char ip_str[40];
         snprintf(ip_str, sizeof(ip_str), "%04x:%04x:%04x:%04x:%04x:%04x:%04x:%04x",
                  msg->ip[0], msg->ip[1], msg->ip[2], msg->ip[3],
                  msg->ip[4], msg->ip[5], msg->ip[6], msg->ip[7]);
         printf("| ip                   | %-39s |\n", ip_str);
     }
-    
+
     // Affiche le port seulement s'il n'est pas 0
     if (msg->port != 0)
         printf("| port                 | %-39u |\n", msg->port);
-    
+
     // Affiche la clé seulement si elle n'est pas vide
     if (msg->cle[0] != '\0')
         printf("| cle                  | %-39.39s |\n", msg->cle);
-    
+
     printf("+----------------------+-----------------------------------------+\n");
 }
 
@@ -217,10 +233,16 @@ int structs2buf(message *msgs, int count, char *buffer)
 
     for (int i = 0; i < count; i++)
     {
-        // Sérialise chaque message individuellement
+
+        printf("count : %d, total_size : %d, sizeof(message) : %ld\n", count, total_size, sizeof(msgs[i]));
+        if (total_size + sizeof(msgs[i]) > MTU)
+        {
+            fprintf(stderr, "Erreur: le buffer est trop petit pour contenir tous les messages\n");
+            return -1;
+        }
+
         int msg_size = struct2buf(msgs[i], buffer + total_size);
 
-        // Vérifie que la sérialisation a réussi
         if (msg_size <= 0)
         {
             return -1; // Erreur de sérialisation
@@ -228,24 +250,34 @@ int structs2buf(message *msgs, int count, char *buffer)
 
         total_size += msg_size;
     }
+    printf("total_size : %d\n", total_size);
 
     return total_size;
 }
-
 
 message *buf2structs(char *buffer, int *count, int lenbuffer)
 {
     *count = 0;
     int index = 0;
     int buffer_len = lenbuffer;
-    printf("taille du buffer dans buf2structs : %d \n", buffer_len);
-
-    // Compter d'abord le nombre de messages complets
-    int max_count = buffer_len / (MESS_SIZE + SIG_SIZE + CLE_SIZE); // Estimation basse
-    message *msgs = malloc(max_count * sizeof(message));
+    int capacity = 4; // Commence petit, double si besoin
+    message *msgs = malloc(capacity * sizeof(message));
+    if (!msgs)
+        return NULL;
 
     while (index < buffer_len)
     {
+        if (*count >= capacity)
+        {
+            capacity *= 2;
+            message *tmp = realloc(msgs, capacity * sizeof(message));
+            if (!tmp)
+            {
+                free(msgs);
+                return NULL;
+            }
+            msgs = tmp;
+        }
         initialize_message(&msgs[*count]);
         int read;
         msgs[*count] = buf2struct(buffer + index, &read);
@@ -256,6 +288,11 @@ message *buf2structs(char *buffer, int *count, int lenbuffer)
         index += read;
         (*count)++;
     }
-
+    if (*count > 0)
+    {
+        message *tmp = realloc(msgs, (*count) * sizeof(message));
+        if (tmp)
+            msgs = tmp;
+    }
     return msgs;
 }

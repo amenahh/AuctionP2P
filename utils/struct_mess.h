@@ -1,9 +1,11 @@
 #ifndef STRUCT_MESS_H
 #define STRUCT_MESS_H
 
-#define MESS_SIZE 1024 // TODO : à redéfinir
+// TODO : revoir toute les taille 
+#define MTU 1500 // MTU
+#define MESS_SIZE 500
 #define SIG_SIZE 113   // TODO : à redéfinir
-#define CLE_SIZE 1024  // TODO : à rédéfinir
+#define CLE_SIZE 100  // TODO : à rédéfinir
 
 typedef struct
 {

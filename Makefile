@@ -12,4 +12,10 @@ clean:
 run: 
 	./$(EXEC)
 
+testS : 
+	gcc -Wall -g -o serveur src/struct_mess.c src/messages.c src/serveur.c
+
+testC :
+	gcc -Wall -g -o client src/struct_mess.c src/messages.c src/client.c
+
 .PHONY: all clean 
