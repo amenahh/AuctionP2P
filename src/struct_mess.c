@@ -44,7 +44,7 @@ int struct2buf(message m, char *buf)
     index += sizeof(uint32_t);
     // Adresse IP
     uint16_t ip_be[8];
-    for (int i = 0; i < 7; i++)
+    for (int i = 0; i < 8; i++)
     {
         ip_be[i] = htons(m.ip[i]);
     }
@@ -136,7 +136,7 @@ message buf2struct(char *buffer)
 
     uint16_t ip_le[8];
     memcpy(ip_le, buffer + index, sizeof(ip_le));
-    for (int i = 0; i < 7; i++)
+    for (int i = 0; i < 8; i++)
     {
         m.ip[i] = ntohs(ip_le[i]);
     }
