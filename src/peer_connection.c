@@ -13,7 +13,6 @@
 #include <netinet/in.h>
 #include "../utils/struct_mess.h"
 
-#define PORT 12349
 
 /**
 Rappel pour rejoindre/creer un reseau:
@@ -46,9 +45,9 @@ infos d'integration / partage de cles + A FERMER apres utilisation CLIENT
 // Meilleures pratiques
 #define LIAISON_IP "ff15::1234" // all nodes on local netwrok
 #define ENCHERE_IP "ff15::1235" // All routers on local network
-#define LIAISON_PORT 12345
+#define LIAISON_PORT 1234
 
-// #define ENCHERE_IP {0xff0e, 0, 0, 0, 0, 0, 0, 0x1}  // Multicast global (fixe)
+
 #define ENCHERE_PORT 12346
 
 typedef struct
