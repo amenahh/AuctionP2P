@@ -43,4 +43,8 @@ message rejoindre_enchere_mess3(uint16_t id, uint16_t ip[8], uint16_t port);
 /* Fonction de constitution du message de l'étape 4 pour rejoindre une enchère. */
 message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port);
 
+message rejoindre_enchere_mess3_bis(uint16_t id, struct in6_addr ip, uint16_t port);
+message rejoindre_enchere_mess4_bis(uint16_t id, struct in6_addr ip, uint16_t port);
+
+
 #endif

@@ -53,7 +53,7 @@ infos d'integration / partage de cles + A FERMER apres utilisation CLIENT
 typedef struct
 {
     uint16_t id;
-    uint16_t ip[8]; // adresse perso  IPv6 + port unique à chaque pair (TCP/UDP pour communications directes)
+    struct in6_addr ip; // adresse perso  IPv6 + port unique à chaque pair (TCP/UDP pour communications directes)
     uint16_t port;
     char public_key[114]; // ED25519 public key (113 bytes + null terminator)
     time_t last_seen;
@@ -76,51 +76,93 @@ typedef struct
 } AuctionSystem;
 
 // Initialize the auction system
-void init_auction_system(AuctionSystem *sys, uint16_t self_id)
-{
+// void init_auction_system(AuctionSystem *sys, uint16_t self_id)
+// {
+//     memset(sys, 0, sizeof(AuctionSystem));
+//     sys->self_id = self_id;
+//     /*option 1: On obtient l'adresse ip de l'interface ETH0 (ce quon va choisir)
+//     option 2: on obtient les adresses ip de toutes les interfaces et on choisit une
+//     ipv6 approprié (non loopback, lien-local ou globale)*/
+//     /*On choisit l'option 1*/
+
+//     // Obtenir l'adresse IPv6 de l'interface eth0
+//     struct ifaddrs *ifaddr, *ifa;
+//     if (getifaddrs(&ifaddr) == -1)
+//     {
+//         perror("getifaddrs failed");
+//         exit(EXIT_FAILURE);
+//     }
+
+//     for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+//     {
+//         if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != AF_INET6)
+//             continue;
+
+//         if (strcmp(ifa->ifa_name, "eth0") == 0)
+//         {
+//             struct sockaddr_in6 *eth0_addr = (struct sockaddr_in6 *)ifa->ifa_addr;
+//             // memcpy(sys->peers[0].ip, eth0_addr->sin6_addr, sizeof(sys->peers[0].ip));
+//             memcpy(&sys->peers[0].ip, &eth0_addr->sin6_addr, sizeof(struct in6_addr));
+
+//             break;
+//         }
+//     }
+
+//     freeifaddrs(ifaddr);
+
+//     // Définir le port personnel
+//     sys->peers[0].port = 1234; // Port 1234
+//     sys->peers[0].id = self_id;
+//     sys->peer_count = 1;
+
+//     printf("Initialized peer with IP: ");
+//     for (int i = 0; i < 8; i++)
+//     {
+//         printf("%x", ntohs(sys->peers[0].ip[i]));
+//         if (i < 7)
+//             printf(":");
+//     }
+//     printf(", Port: %d\n", sys->peers[0].port);
+// }
+void init_auction_system(AuctionSystem *sys, uint16_t self_id) {
     memset(sys, 0, sizeof(AuctionSystem));
     sys->self_id = self_id;
-    /*option 1: On obtient l'adresse ip de l'interface ETH0 (ce quon va choisir)
-    option 2: on obtient les adresses ip de toutes les interfaces et on choisit une
-    ipv6 approprié (non loopback, lien-local ou globale)*/
-    /*On choisit l'option 1*/
 
-    // Obtenir l'adresse IPv6 de l'interface eth0
     struct ifaddrs *ifaddr, *ifa;
-    if (getifaddrs(&ifaddr) == -1)
-    {
+    if (getifaddrs(&ifaddr) == -1) {
         perror("getifaddrs failed");
         exit(EXIT_FAILURE);
     }
 
-    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
-    {
+    int ip_found = 0;
+
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
         if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != AF_INET6)
             continue;
 
-        if (strcmp(ifa->ifa_name, "eth0") == 0)
-        {
-            struct sockaddr_in6 *eth0_addr = (struct sockaddr_in6 *)ifa->ifa_addr;
-            memcpy(sys->peers[0].ip, eth0_addr->sin6_addr.s6_addr, sizeof(sys->peers[0].ip));
+        if (strcmp(ifa->ifa_name, "eth0") == 0) {
+            struct sockaddr_in6 *addr = (struct sockaddr_in6 *)ifa->ifa_addr;
+            sys->peers[0].ip = addr->sin6_addr;
+            ip_found = 1;
             break;
         }
     }
 
     freeifaddrs(ifaddr);
 
-    // Définir le port personnel
-    sys->peers[0].port = 1234; // Port 1234
+    if (!ip_found) {
+        fprintf(stderr, "Could not find IPv6 address for eth0\n");
+        exit(EXIT_FAILURE);
+    }
+
     sys->peers[0].id = self_id;
+    sys->peers[0].port = 1234;
     sys->peer_count = 1;
 
-    printf("Initialized peer with IP: ");
-    for (int i = 0; i < 8; i++)
-    {
-        printf("%x", ntohs(sys->peers[0].ip[i]));
-        if (i < 7)
-            printf(":");
-    }
-    printf(", Port: %d\n", sys->peers[0].port);
+    // Print IPv6 address
+    char ip_str[INET6_ADDRSTRLEN];
+    inet_ntop(AF_INET6, &sys->peers[0].ip, ip_str, sizeof(ip_str));
+    printf("Initialized peer with IP: %s, Port: %d\n", ip_str, sys->peers[0].port);
 }
 
 // Process received peer list
@@ -160,7 +202,8 @@ int establish_connection_with_peer(AuctionSystem *sys, int sockfd, const message
     struct sockaddr_in6 peer_addr;
     memset(&peer_addr, 0, sizeof(peer_addr));
     peer_addr.sin6_family = AF_INET6;
-    memcpy(peer_addr.sin6_addr.s6_addr, peer_info->ip, 16);
+    memcpy(&peer_addr.sin6_addr, peer_info->ip, 16);
+
     peer_addr.sin6_port = htons(peer_info->port);
 
     if (connect(tcp_sock, (struct sockaddr *)&peer_addr, sizeof(peer_addr)) < 0)
@@ -174,7 +217,9 @@ int establish_connection_with_peer(AuctionSystem *sys, int sockfd, const message
     printf("About to send code 5\n");
     // Send our info (code 5 message)
     // uint16_t my_ip[8];                                                    // TODO: Get our actual IP
-    message my_info = rejoindre_enchere_mess4(sys->self_id, sys->peers[0].ip, 8080); // Example port
+    // message my_info = rejoindre_enchere_mess4(sys->self_id, sys->peers[0].ip, 1234); // Example port
+    message my_info = rejoindre_enchere_mess4_bis(sys->self_id, sys->peers[0].ip, sys->peers[0].port);
+
     char info_buffer[sizeof(message)];
     struct2buf(my_info, info_buffer);
     printf("info_buffer: %s\n", info_buffer);
@@ -519,7 +564,7 @@ int main()
                         printf("Received join request from new peer\n");
 
                         // Prepare our info (CODE = 4)
-                        message response = rejoindre_enchere_mess3(
+                        message response = rejoindre_enchere_mess3_bis(
                             sys.self_id,
                             sys.peers[0].ip,  // Our IP
                             sys.peers[0].port // Our port
