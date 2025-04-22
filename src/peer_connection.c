@@ -202,8 +202,9 @@ int establish_connection_with_peer(AuctionSystem *sys, int sockfd, const message
     struct sockaddr_in6 peer_addr;
     memset(&peer_addr, 0, sizeof(peer_addr));
     peer_addr.sin6_family = AF_INET6;
-    memcpy(&peer_addr.sin6_addr, peer_info->ip, 16);
-
+    // memcpy(&peer_addr.sin6_addr, peer_info->ip, 16);
+    memset(&peer_addr.sin6_addr, 0, sizeof(peer_addr.sin6_addr));
+    memcpy(&peer_addr.sin6_addr.s6_addr, peer_info->ip, 16);  // Explicitly copy to s6_addr
     peer_addr.sin6_port = htons(peer_info->port);
     peer_addr.sin6_scope_id = if_nametoindex("eth0");
     if (connect(tcp_sock, (struct sockaddr *)&peer_addr, sizeof(peer_addr)) < 0)
