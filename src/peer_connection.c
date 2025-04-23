@@ -467,6 +467,7 @@ void handle_tcp_connection(int client_sock, AuctionSystem *sys)
         {
             if (sys->peers[i].id == response.id)
             {
+                printf("the found id is %d\n and the response is is %d\n", sys->peers[i].id, response.id);
                 found = true;
                 break;
             }
