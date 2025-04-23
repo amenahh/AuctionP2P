@@ -24,14 +24,14 @@ Rappel pour rejoindre/creer un reseau:
 ---1.Choisir un pair Q parmi les repondants et etablir connexion TCP avec Q.
 ---3. Envoyer un message CODE = 5 contenant : l'ID, IP, PORT, CLE publique a Q
 ---4. Q repond a P avec : Option 1 : (code =50 si id libre OU code=51 + nouvel ID si id non libre)
---5. Q  ensuite envoie un msg TCP a tous les pairs (code =6 + INFO =  ID | IP | PORT | CLE )
---6. Q envoie a P CODE = 7 | ID de q | IP de enchere | PORT de enchere | NB de pairs y compris P et Q| INFO de chaque pair= ID  IP  PORT  CLE
---7 Connexion TCP est fermee
+---5. Q  ensuite envoie un msg TCP a tous les pairs (code =6 + INFO =  ID | IP | PORT | CLE )
+---6. Q envoie a P CODE = 7 | ID de q | IP de enchere | PORT de enchere | NB de pairs y compris P et Q| INFO de chaque pair= ID  IP  PORT  CLE
+---7 Connexion TCP est fermee
 */
 /**
 Cmb de sockets differents?
-1- une socket udp pour recevoir les infos des adresses mutlicast encheres et liaison
-2- une socket tcp pour gerer les connexions entrantes (ecoute sur adresse perso) SERVEUR
+1- Deux sockets udp pour recevoir les infos des adresses liaison et enchere
+2- une socket tcp pour gerer les connexions entrantes (ecoute sur adresse perso) SERVEUR (quand qlq essaie de rejoindre le reseau)
 3-Sockets TCP pour les connexions sortantes (dynamiques) creer a la demande  pour envoyer des
 infos d'integration / partage de cles + A FERMER apres utilisation CLIENT
  */
@@ -468,16 +468,20 @@ void handle_tcp_connection(int client_sock, AuctionSystem *sys)
             if (sys->peers[i].id == response.id)
             {
                 found = true;
+                break;
             }
         }
         if (!found)
         {
+            printf("found is false\n");
             /* we send a structure that contains code 50 */
             send_code_50(client_sock);
         }
         else
         {
             /*We generate a new id that doesnt exceed 16 bytes*/
+            printf("found is true\n");
+
             uint16_t new_id = assign_random_id(sys);
             send_code_51(client_sock, new_id);
         }
