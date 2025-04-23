@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include <string.h>
 #include <arpa/inet.h>
 #include <unistd.h>
@@ -13,24 +14,20 @@
 #include <netinet/in.h>
 #include "../utils/struct_mess.h"
 
-
 /**
 Rappel pour rejoindre/creer un reseau:
 --Le pair P multidiffuse un message CODE = 3 (demande de rejoindre).
--- Si aucune rep après t2, il reessaie jusqu’a 3 fois.
+--I/ Option 1 : Si aucune rep après t2, il reessaie jusqu’a 3 fois.
 -- Après 3 echecs, il considère qu’il n’y a pas de système actif → il se prepare a creer le système.
 
--- Si des pairs repondent (EN UDP UNICAST A P!):
----Choisir un pair Q parmi les repondants.
----etablir une connexion TLS avec Q.
---- Envoyer un message CODE = 5 contenant :
-ID, IP, PORT, CLE publique
-
---Gerer les reps de Q (CODE = 50 ou 51)
--- Q doit ensuite :
---Notifier les autres pairs (CODE = 6)
---Repondre a P avec la liste des pairs (CODE = 7) DSS
- */
+--II/Option 2 : Si des pairs repondent (EN UDP UNICAST A P avec msg : code =4, id, ip , port):
+---1.Choisir un pair Q parmi les repondants et etablir connexion TCP avec Q.
+---3. Envoyer un message CODE = 5 contenant : l'ID, IP, PORT, CLE publique a Q
+---4. Q repond a P avec : Option 1 : (code =50 si id libre OU code=51 + nouvel ID si id non libre)
+--5. Q  ensuite envoie un msg TCP a tous les pairs (code =6 + INFO =  ID | IP | PORT | CLE )
+--6. Q envoie a P CODE = 7 | ID de q | IP de enchere | PORT de enchere | NB de pairs y compris P et Q| INFO de chaque pair= ID  IP  PORT  CLE
+--7 Connexion TCP est fermee
+*/
 /**
 Cmb de sockets differents?
 1- une socket udp pour recevoir les infos des adresses mutlicast encheres et liaison
@@ -41,13 +38,9 @@ infos d'integration / partage de cles + A FERMER apres utilisation CLIENT
 #define MAX_PEERS 50
 #define JOIN_TIMEOUT 10 // seconds
 #define MAX_JOIN_ATTEMPTS 3
-// #define LIAISON_IP {0xff02, 0, 0, 0, 0, 0, 0, 0x1}  // Multicast link-local (fixe)
-// Meilleures pratiques
 #define LIAISON_IP "ff15::1234" // all nodes on local netwrok
-#define ENCHERE_IP "ff15::1235" // All routers on local network
 #define LIAISON_PORT 1234
-
-
+#define ENCHERE_IP "ff15::1235" // All routers on local network
 #define ENCHERE_PORT 12346
 
 typedef struct
@@ -75,72 +68,27 @@ typedef struct
     uint16_t enchere_port;  // = ENCHERE_PORT
 } AuctionSystem;
 
-// Initialize the auction system
-// void init_auction_system(AuctionSystem *sys, uint16_t self_id)
-// {
-//     memset(sys, 0, sizeof(AuctionSystem));
-//     sys->self_id = self_id;
-//     /*option 1: On obtient l'adresse ip de l'interface ETH0 (ce quon va choisir)
-//     option 2: on obtient les adresses ip de toutes les interfaces et on choisit une
-//     ipv6 approprié (non loopback, lien-local ou globale)*/
-//     /*On choisit l'option 1*/
-
-//     // Obtenir l'adresse IPv6 de l'interface eth0
-//     struct ifaddrs *ifaddr, *ifa;
-//     if (getifaddrs(&ifaddr) == -1)
-//     {
-//         perror("getifaddrs failed");
-//         exit(EXIT_FAILURE);
-//     }
-
-//     for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
-//     {
-//         if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != AF_INET6)
-//             continue;
-
-//         if (strcmp(ifa->ifa_name, "eth0") == 0)
-//         {
-//             struct sockaddr_in6 *eth0_addr = (struct sockaddr_in6 *)ifa->ifa_addr;
-//             // memcpy(sys->peers[0].ip, eth0_addr->sin6_addr, sizeof(sys->peers[0].ip));
-//             memcpy(&sys->peers[0].ip, &eth0_addr->sin6_addr, sizeof(struct in6_addr));
-
-//             break;
-//         }
-//     }
-
-//     freeifaddrs(ifaddr);
-
-//     // Définir le port personnel
-//     sys->peers[0].port = 1234; // Port 1234
-//     sys->peers[0].id = self_id;
-//     sys->peer_count = 1;
-
-//     printf("Initialized peer with IP: ");
-//     for (int i = 0; i < 8; i++)
-//     {
-//         printf("%x", ntohs(sys->peers[0].ip[i]));
-//         if (i < 7)
-//             printf(":");
-//     }
-//     printf(", Port: %d\n", sys->peers[0].port);
-// }
-void init_auction_system(AuctionSystem *sys, uint16_t self_id) {
+void init_auction_system(AuctionSystem *sys, uint16_t self_id)
+{
     memset(sys, 0, sizeof(AuctionSystem));
     sys->self_id = self_id;
 
     struct ifaddrs *ifaddr, *ifa;
-    if (getifaddrs(&ifaddr) == -1) {
+    if (getifaddrs(&ifaddr) == -1)
+    {
         perror("getifaddrs failed");
         exit(EXIT_FAILURE);
     }
 
     int ip_found = 0;
 
-    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+    {
         if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != AF_INET6)
             continue;
 
-        if (strcmp(ifa->ifa_name, "eth0") == 0) {
+        if (strcmp(ifa->ifa_name, "eth0") == 0)
+        {
             struct sockaddr_in6 *addr = (struct sockaddr_in6 *)ifa->ifa_addr;
             sys->peers[0].ip = addr->sin6_addr;
             ip_found = 1;
@@ -150,7 +98,8 @@ void init_auction_system(AuctionSystem *sys, uint16_t self_id) {
 
     freeifaddrs(ifaddr);
 
-    if (!ip_found) {
+    if (!ip_found)
+    {
         fprintf(stderr, "Could not find IPv6 address for eth0\n");
         exit(EXIT_FAILURE);
     }
@@ -204,7 +153,7 @@ int establish_connection_with_peer(AuctionSystem *sys, int sockfd, const message
     peer_addr.sin6_family = AF_INET6;
     // memcpy(&peer_addr.sin6_addr, peer_info->ip, 16);
     memset(&peer_addr.sin6_addr, 0, sizeof(peer_addr.sin6_addr));
-    memcpy(&peer_addr.sin6_addr.s6_addr, peer_info->ip, 16);  // Explicitly copy to s6_addr
+    memcpy(&peer_addr.sin6_addr.s6_addr, peer_info->ip, 16); // Explicitly copy to s6_addr
     peer_addr.sin6_port = htons(peer_info->port);
     peer_addr.sin6_scope_id = if_nametoindex("eth0");
     if (connect(tcp_sock, (struct sockaddr *)&peer_addr, sizeof(peer_addr)) < 0)
@@ -220,7 +169,7 @@ int establish_connection_with_peer(AuctionSystem *sys, int sockfd, const message
     // uint16_t my_ip[8];                                                    // TODO: Get our actual IP
     // message my_info = rejoindre_enchere_mess4(sys->self_id, sys->peers[0].ip, 1234); // Example port
     message my_info = rejoindre_enchere_mess4_bis(sys->self_id, sys->peers[0].ip, sys->peers[0].port);
-print_message(my_info);
+    print_message(my_info);
     char info_buffer[sizeof(message)];
     struct2buf(my_info, info_buffer);
     printf("info_buffer: %s\n", info_buffer);
@@ -323,8 +272,6 @@ int handle_peer_join(AuctionSystem *sys, int sockfd)
             char recv_buffer[sizeof(message)];
 
             ssize_t len = recvfrom(sockfd, recv_buffer, sizeof(recv_buffer), 0, (struct sockaddr *)&responder_addr, &addr_len);
-            
-          
 
             if (len > 0)
             {
@@ -352,7 +299,7 @@ int handle_peer_join(AuctionSystem *sys, int sockfd)
     return 0;
 }
 
-int create_udp_socket()
+int create_udp_liaison_socket()
 {
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
     if (sock < 0)
@@ -412,29 +359,7 @@ int create_udp_socket()
     return sock;
 }
 
-void check_socket_config(int sock)
-{
-    int loop;
-    socklen_t len = sizeof(loop);
-    getsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, &loop, &len);
-    printf("Multicast loopback is %s\n", loop ? "ON" : "OFF");
-
-    unsigned int ifindex;
-    len = sizeof(ifindex);
-    getsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_IF, &ifindex, &len);
-    printf("Multicast interface index: %u\n", ifindex);
-
-    struct ipv6_mreq mreq;
-    len = sizeof(mreq);
-    if (getsockopt(sock, IPPROTO_IPV6, IPV6_ADD_MEMBERSHIP, &mreq, &len) == 0)
-    {
-        char addrstr[INET6_ADDRSTRLEN];
-        inet_ntop(AF_INET6, &mreq.ipv6mr_multiaddr, addrstr, sizeof(addrstr));
-        printf("Joined multicast group: %s on interface %u\n", addrstr, mreq.ipv6mr_interface);
-    }
-}
-
-int create_tcp_socket(uint16_t port)
+int create_tcp_listenning_socket(uint16_t port)
 {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0)
@@ -475,15 +400,87 @@ int create_tcp_socket(uint16_t port)
 
     return sock;
 }
-void handle_tcp_connection(int client_sock)
+
+typedef struct
 {
-    char buffer[1024];
-    ssize_t len = recv(client_sock, buffer, sizeof(buffer), 0);
+    uint8_t code;
+    uint16_t id;
+} __attribute__((packed)) MessageCode51; // Pas de padding
+
+typedef struct
+{
+    uint8_t code;
+} __attribute__((packed)) MessageCode50; // Pas de padding
+
+void send_code_50(int tcp_socket)
+{
+    MessageCode50 msg;
+    msg.code = 50;
+    send(tcp_socket, &msg, sizeof(msg), 0);
+}
+void send_code_51(int tcp_socket, uint16_t new_id)
+{
+    MessageCode51 msg;
+    msg.code = 51;
+    msg.id = htons(new_id);
+    send(tcp_socket, &msg, sizeof(msg), 0);
+}
+
+uint16_t assign_random_id(const AuctionSystem *sys)
+{
+    uint16_t id;
+    int found;
+
+    do
+    {
+        id = (rand() % 65535) + 1; // 1–65535
+        found = 0;
+        for (int i = 0; i < sys->peer_count; ++i)
+        {
+            if (sys->peers[i].id == id)
+            {
+                found = 1;
+                break;
+            }
+        }
+    } while (found);
+
+    return id;
+}
+
+void handle_tcp_connection(int client_sock, AuctionSystem *sys)
+{
+
+    char resp_buffer[sizeof(message)];
+    ssize_t len = recv(client_sock, resp_buffer, sizeof(resp_buffer), 0);
+
     if (len > 0)
     {
-        printf("Received TCP message: %.*s\n", (int)len, buffer);
+        message response = buf2struct(resp_buffer);
+        // printf("Received TCP message: %.*s\n", (int)len, buffer);
         // Process the message or respond to the client
-        send(client_sock, "Message received", 16, 0);
+        // send(client_sock, "Message received", 16, 0);
+        /*Je verifie si le code==5
+        et je repond avec code=50 ou cod2=51 (+id)*/
+        bool found = false;
+        for (int i = 0; i < sys->peer_count; i++)
+        {
+            if (sys->peers[i].id == response.id)
+            {
+                found = true;
+            }
+        }
+        if (!found)
+        {
+            /* we send a structure that contains code 50 */
+            send_code_50(client_sock);
+        }
+        else
+        {
+            /*We generate a new id that doesnt exceed 16 bytes*/
+            uint16_t new_id = assign_random_id(sys);
+            send_code_51(client_sock, new_id);
+        }
     }
     else if (len == 0)
     {
@@ -500,8 +497,8 @@ int main()
     AuctionSystem sys;
     init_auction_system(&sys, 1234 + rand() % 1000); // Random ID
 
-    int udp_sock = create_udp_socket();
-    int tcp_sock = create_tcp_socket(1234); // TCP socket on port 1234
+    int udp_sock = create_udp_liaison_socket();
+    int tcp_sock = create_tcp_listenning_socket(1234); // TCP socket on port 1234
 
     if (udp_sock < 0 || tcp_sock < 0)
     {
@@ -511,15 +508,6 @@ int main()
 
     printf("Listening for UDP messages on port %d\n", LIAISON_PORT);
     printf("Listening for TCP connections on port %d\n", 1234);
-
-    // multicast_addr.sin6_scope_id = if_nametoindex("lo"); // For local testing bc it says:
-    // "if you want to send packets to this multicast adress, you do it through loop back" interface
-    // TODO: check wihich interfface is being actually used
-    //   Use the correct multicast address and port
-    //  uint16_t liaison_ip[8] = LIAISON_IP;
-    //  memcpy(multicast_addr.sin6_addr.s6_addr, liaison_ip, 16);
-    //  inet_pton(AF_INET6, LIAISON_IP, &multicast_addr.sin6_addr);
-    //  multicast_addr.sin6_port = htons(LIAISON_PORT);
 
     // Try to join existing network
     int join_status = handle_peer_join(&sys, udp_sock);
@@ -583,8 +571,8 @@ int main()
                         // Send response directly to the new peer
                         /**A SUPPPPP */
                         char ip_str[INET6_ADDRSTRLEN];
-inet_ntop(AF_INET6, &sys.peers[0].ip, ip_str, sizeof(ip_str));
-printf("Sending IP to peer: %s\n", ip_str);
+                        inet_ntop(AF_INET6, &sys.peers[0].ip, ip_str, sizeof(ip_str));
+                        printf("Sending IP to peer: %s\n", ip_str);
 
                         if (sendto(udp_sock, response_buffer, sizeof(response_buffer), 0,
                                    (struct sockaddr *)&sender_addr, addr_len) < 0)
@@ -608,7 +596,7 @@ printf("Sending IP to peer: %s\n", ip_str);
                 }
 
                 printf("New TCP connection accepted\n");
-                handle_tcp_connection(client_sock);
+                handle_tcp_connection(client_sock, &sys);
             }
         }
     }
