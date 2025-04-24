@@ -1,7 +1,9 @@
 // network.c
-#include "network.h"
-#include "message.h"
-#include "peer.h"
+
+#include "../headers/network.h"
+#include "../headers/peer.h"
+#include "../headers/struct_mess.h"
+#include <sys/select.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +14,7 @@
 #include <net/if.h>
 #include <errno.h>
 
-int create_udp_socket(const char *mcast_addr, uint16_t port, const char *iface) {
+int create_udp_socket( char *mcast_addr, uint16_t port,  char *iface) {
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
     if (sock < 0) {
         perror("socket creation failed");
@@ -87,7 +89,7 @@ int create_tcp_listener(uint16_t port) {
     return sock;
 }
 
-int connect_to_peer(const uint8_t ip[16], uint16_t port) {
+int connect_to_peer( uint8_t ip[16], uint16_t port) {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
         perror("TCP socket creation failed");
@@ -108,7 +110,7 @@ int connect_to_peer(const uint8_t ip[16], uint16_t port) {
     return sock;
 }
 
-ssize_t send_message(int sock, const message *msg, struct sockaddr_in6 *dest_addr) {
+ssize_t send_message(int sock,  message *msg) {
     char buffer[1024]; // Taille suffisante pour contenir le plus grand message
     int len = struct_to_buffer(msg, buffer);
     if (len < 0) {

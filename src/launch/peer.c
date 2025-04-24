@@ -1,8 +1,12 @@
 // peer.c
-#include "peer.h"
+#include "../headers/peer.h"
+#include "../headers/network.h"
+#include "../headers/struct_mess.h"
 #include <stdlib.h>
+#include "struct_mess.h"
 #include <string.h>
 #include <time.h>
+#include <sys/select.h>
 
 PeerList *peer_list_create(size_t initial_capacity) {
     PeerList *list = malloc(sizeof(PeerList));
@@ -30,7 +34,7 @@ void peer_list_destroy(PeerList *list) {
     }
 }
 
-int peer_list_add(PeerList *list, const Peer *peer) {
+int peer_list_add(PeerList *list,  Peer *peer) {
     if (!list || !peer) return -1;
 
     // Check if peer already exists
@@ -90,7 +94,7 @@ Peer *peer_list_find(PeerList *list, uint16_t id) {
     return NULL;
 }
 
-int peer_list_load(PeerList *list, const message *msg) {
+int peer_list_load(PeerList *list, message *msg) {
     if (!list || !msg) return -1;
 
     // TODO: Implement loading from message format
@@ -100,7 +104,7 @@ int peer_list_load(PeerList *list, const message *msg) {
     return 0;
 }
 
-int peer_list_save(const PeerList *list, message *msg) {
+int peer_list_save( PeerList *list, message *msg) {
     if (!list || !msg) return -1;
 
     // TODO: Implement saving to message format

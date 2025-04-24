@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <netinet/in.h>
 #include <time.h>
+#include "struct_mess.h"
 
 typedef struct {
     uint16_t id;
@@ -25,10 +26,10 @@ typedef struct {
 
 PeerList *peer_list_create(size_t initial_capacity);
 void peer_list_destroy(PeerList *list);
-int peer_list_add(PeerList *list, const Peer *peer);
+int peer_list_add(PeerList *list,  Peer *peer);
 int peer_list_remove(PeerList *list, uint16_t id);
 Peer *peer_list_find(PeerList *list, uint16_t id);
-int peer_list_load(PeerList *list, const message *msg);
-int peer_list_save(const PeerList *list, message *msg);
+int peer_list_load(PeerList *list, message *msg);
+int peer_list_save( PeerList *list, message *msg);
 
 #endif

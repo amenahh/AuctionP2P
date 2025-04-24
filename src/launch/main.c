@@ -1,9 +1,17 @@
-#include "peer.h"
-#include "network.h"
-#include "message.h"
+#include "../headers/peer.h"
+#include "../headers/network.h"
+#include "../headers/struct_mess.h"
+#include <sys/select.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
+#include <arpa/inet.h>
 #include <unistd.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <features.h>
+#include <netinet/in.h>
+#include <string.h>
 #include <time.h>
 
 #define LIAISON_IP "ff15::1234"
@@ -71,7 +79,7 @@ int join_existing_network(PeerList *peers, int udp_sock) {
 
             // Get peer list
             if (receive_message(tcp_sock, &response, JOIN_TIMEOUT) > 0 && response.code == 7) {
-                peer_list_load(peers, &response);
+                // peer_list_load(peers, &response); TODO A MODIFIER 
                 memcpy(peers->enchere_ip, response.ip, 16);
                 peers->enchere_port = response.port;
             }
@@ -82,6 +90,59 @@ int join_existing_network(PeerList *peers, int udp_sock) {
     }
     
     return -1; // Failed to join
+}
+
+
+message create_peer_list(const PeerList *peers, const uint8_t enchere_ip[16], uint16_t enchere_port) {
+    message msg = {0};
+    msg.code = 7; // PEER_LIST_CODE as per specifications
+    msg.id = peers->self_id;
+    msg.nb = peers->count;
+    
+    // Set multicast address info
+    memcpy(msg.ip, enchere_ip, 16);
+    msg.port = enchere_port;
+    
+    // Calculate required space for peer info
+    size_t peer_info_size = peers->count * (sizeof(uint16_t) * 2); // ID + port
+    peer_info_size += peers->count * 16; // IPv6 address
+    peer_info_size += peers->count * 114; // Public key
+    
+    // Ensure our message buffer can handle this
+    if (peer_info_size > sizeof(msg.mess) - 1) {
+        fprintf(stderr, "Too many peers to fit in message\n");
+        msg.nb = 0; // Indicate error
+        return msg;
+    }
+    
+    // Concatenate all peer info into the message field
+    char *ptr = msg.mess;
+    for (size_t i = 0; i < peers->count; i++) {
+        const Peer *p = &peers->peers[i];
+        
+        // ID (2 bytes, network byte order)
+        uint16_t net_id = htons(p->id);
+        memcpy(ptr, &net_id, sizeof(net_id));
+        ptr += sizeof(net_id);
+        
+        // IP (16 bytes)
+        memcpy(ptr, p->ip, 16);
+        ptr += 16;
+        
+        // Port (2 bytes, network byte order)
+        uint16_t net_port = htons(p->port);
+        memcpy(ptr, &net_port, sizeof(net_port));
+        ptr += sizeof(net_port);
+        
+        // Public key (113 bytes + null terminator)
+        // strncpy(ptr, p->public_key, 113);
+        // ptr += strlen(p->public_key) + 1;
+    }
+    
+    // Set the actual length of the message
+    msg.lmess = ptr - msg.mess;
+    
+    return msg;
 }
 
 void handle_incoming_tcp(int tcp_sock, PeerList *peers) {
@@ -204,7 +265,7 @@ int main() {
                     );
                     
                     // TODO: Need to get sender address to respond directly
-                    send_message(udp_sock, &response,);
+                    send_message(udp_sock, &response);
                 }
             }
         }

@@ -1,10 +1,12 @@
+#include "../headers/struct_mess.h" 
+#include "../headers/network.h"
+#include "../headers/peer.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
 #include <arpa/inet.h>
 
-#include "../utils/struct_mess.h"
 
 
 message create_join_request() {
@@ -13,7 +15,7 @@ message create_join_request() {
     return m;
 }
 
-message create_peer_info_response(uint16_t id, const uint8_t ip[16], uint16_t port) {
+message create_peer_info_response(uint16_t id,  uint8_t ip[16], uint16_t port) {
     message m = {0};
     m.code = 4; // PEER_INFO_CODE
     m.id = id;

@@ -1,11 +1,12 @@
 // peer_connection.c (version amelioree)
 #include "peer.h"
 #include "network.h"
-#include "message.h"
+#include "struct_mess.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/select.h>
 #include <unistd.h>
 
 #define MAX_JOIN_ATTEMPTS 3
