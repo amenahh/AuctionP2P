@@ -45,6 +45,11 @@ message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port);
 
 message rejoindre_enchere_mess3_bis(uint16_t id, struct in6_addr ip, uint16_t port);
 message rejoindre_enchere_mess4_bis(uint16_t id, struct in6_addr ip, uint16_t port);
-
+// Message creation functions
+message create_join_request();
+message create_peer_info_response(uint16_t id, const uint8_t ip[16], uint16_t port);
+message create_peer_connection_request(uint16_t id, const uint8_t ip[16], uint16_t port, const char *public_key);
+message create_id_confirmation(uint16_t id);
+message create_peer_list(const PeerList *peers, const uint8_t enchere_ip[16], uint16_t enchere_port);
 
 #endif

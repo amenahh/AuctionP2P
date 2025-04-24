@@ -7,6 +7,22 @@
 #include "../utils/struct_mess.h"
 
 
+message create_join_request() {
+    message m = {0};
+    m.code = 3; // JOIN_REQUEST_CODE
+    return m;
+}
+
+message create_peer_info_response(uint16_t id, const uint8_t ip[16], uint16_t port) {
+    message m = {0};
+    m.code = 4; // PEER_INFO_CODE
+    m.id = id;
+    memcpy(m.ip, ip, 16);
+    m.port = port;
+    return m;
+}
+
+
 int struct2buf(message m, char *buf)
 {
     // & Pour les champs d'un octet pas nécessaire de mettre en big-endian
