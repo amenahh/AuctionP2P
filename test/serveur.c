@@ -8,8 +8,9 @@
 #include <arpa/inet.h>
 
 #define SIZE 1500 // MTU
+#define PORT 9999
 
-int serveur(int port)
+int serveur()
 {
     // Crée un client UDP
     // crée la socket
@@ -27,7 +28,7 @@ int serveur(int port)
     memset(&servadr, 0, sizeof(servadr));
     servadr.sin6_family = AF_INET6;
     servadr.sin6_addr = in6addr_any;
-    servadr.sin6_port = htons(port);
+    servadr.sin6_port = htons(PORT);
 
     int optval = 0;
     int r = setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, &optval, sizeof(optval));
@@ -57,29 +58,26 @@ int serveur(int port)
         return 1;
     }
 
-    message *m = buf2structs(buff, &res, recu);
+
+    message **m = buf2structs(buff, &res, recu);
     printf("Nb de structure reçu : %d \n", res);
     printf("Message reçu :\n");
     for (int i = 0; i < res; i++)
     {
         printf("\n***********************************\n");
-        print_message(&m[i]);
+        print_message(m[i]);
     }
     printf("taille du message reçu : %d\n", recu);
 
+    free_messages(m, res);
     close(sock);
     return 0;
 }
 
 int main(int argc, char *argv[])
 {
-    if (argc < 1)
-    {
-        fprintf(stderr, "Usage : ./a.out <nom de domaine> <port>");
-        return 1;
-    }
 
-    if (serveur(atoi(argv[1])) == 0)
+    if (serveur() == 0)
     {
         printf("tout est ok\n");
         return 0;

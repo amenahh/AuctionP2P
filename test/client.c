@@ -8,27 +8,38 @@
 #include "../utils/messages.h"
 
 #define SIZE 1500 // MTU
-#define NB 5
+#define NB 3
 // #define ADDR "fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf"
-#define ADDR "::1"
+#define ADDR "fe80::7e57:58ff:fe6d:fcbe"
 #define PORT 9999
 
 // construit et renvoie le tableau de messages à envoyer
-static message *build_messages(size_t *out_count)
+static message **build_messages(size_t *out_count)
 {
-    static uint16_t ip6[8] = {190, 1, 1, 1, 1, 1, 1, 1};
-    *out_count = NB + 1;
-    message *msgs = rejoindre_enchere_mess6(1, ip6, 89, NB);
+    static uint8_t ip6[16] = {0xfd, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
+    message **msgs = processus_consensus_mess4(3, "TT", "SIG");
+    // message**msgs = rejoindre_enchere_mess6(1, ip6, 344, NB);
     if (!msgs)
     {
-        perror("rejoindre_enchere_mess6");
+        perror("rejoindre_enchere_mess4");
         exit(EXIT_FAILURE);
+    }
+
+    // Définir le nombre de messages (NB + 1 pour le message principal)
+    *out_count = NB + 1;
+
+    printf("Messages générés :\n");
+    for (size_t i = 0; i < *out_count; i++)
+    {
+        printf("Message %zu : \n", i);
+        print_message(msgs[i]);
     }
     return msgs;
 }
 
 int client()
 {
+    printf("Taille de la structure %ld \n", sizeof(message));
 
     int sock = socket(PF_INET6, SOCK_DGRAM, 0);
     if (sock < 0)
@@ -49,11 +60,11 @@ int client()
 
     // 3) préparation des messages
     size_t count;
-    message *msgs = build_messages(&count);
+    message **msgs = build_messages(&count);
     // 4) sérialisation
     char buffer[SIZE];
     int nbuf = structs2buf(msgs, (int)count, buffer);
-    if (nbuf <= 0)
+    if (nbuf < 0)
     {
         fprintf(stderr, "Erreur de sérialisation (%d)\n", nbuf);
         free(msgs);
@@ -73,7 +84,7 @@ int client()
     }
 
     // cleanup
-    free(msgs);
+    free_messages(msgs, count);
     close(sock);
     return 0;
 }

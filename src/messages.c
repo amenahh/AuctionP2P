@@ -6,43 +6,74 @@
 
 #include "../utils/messages.h"
 
+// TODO : maybe modifier toute les fonctions pour manipuler des pointeurs plutot que des structures
+
 // & processus de consensus
 // Message envoyé par tous les pairs au superviseur
-message processus_consensus_mess1(uint16_t id, char *mess, char *sig)
+message *processus_consensus_mess1(uint16_t id, char *mess, char *sig)
 {
-    message m;
-    initialize_message(&m);
-    m.code = 1;
-    m.id = id;
-    m.lmess = strlen(mess);
-    m.lsig = strlen(sig);
-    strcpy(m.mess, mess);
-    strcpy(m.sig, sig);
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+    if (strlen(mess) >= MESS_SIZE || strlen(sig) >= SIG_SIZE)
+    {
+        fprintf(stderr, "Taille du message ou de la clé trop grande.\n");
+        return NULL;
+    }
+    initialize_message(m);
+    m->code = 1;
+    m->id = id;
+    m->lmess = strlen(mess);
+    m->lsig = strlen(sig);
+    strncpy(m->mess, mess, MESS_SIZE - 1);
+    strncpy(m->sig, sig, SIG_SIZE);
 
     return m;
 }
 
-// TODO: à revoir je crois j'ai pas capté cette partie, il faut concaténer d'autre message au message de base
-message *processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
+// Message envoyé par le superviseur
+message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
 {
-    int msg_index = 0;
-    message *msgs = malloc(sizeof(message) * (nb + 1));
-    initialize_message(&msgs[msg_index]);
-    msgs[msg_index].code = 2;
-    msgs[msg_index].id = 4; // TODO : l'identifiant du superviseur
-    msgs[msg_index].nb = nb;
-    msgs[msg_index].lmess = strlen(mess);
-    msgs[msg_index].lsig = strlen(sig);
-    strcpy(msgs[msg_index].mess, mess);
-    strcpy(msgs[msg_index].sig, sig);
-    msg_index++;
+    if (nb == 0)
+        return NULL;
+
+    message **msgs = malloc(sizeof(message *) * (nb + 1));
+    if (!msgs)
+        return NULL;
+
+    if (strlen(mess) >= MESS_SIZE || strlen(sig) >= SIG_SIZE)
+    {
+        fprintf(stderr, "Taille du message ou de la signature trop grande.\n");
+        return NULL;
+    }
+
+    // Message principal (superviseur)
+    msgs[0] = malloc(sizeof(message));
+    if (!msgs[0])
+    {
+        free(msgs);
+        return NULL;
+    }
+    initialize_message(msgs[0]);
+    msgs[0]->code = 2;
+    msgs[0]->id = 4; // ID du superviseur (variable globale?)
+    msgs[0]->nb = nb;
+    msgs[0]->lmess = strlen(mess);
+    msgs[0]->lsig = strlen(sig);
+    strncpy(msgs[0]->mess, mess, MESS_SIZE - 1);
+    strncpy(msgs[0]->sig, sig, SIG_SIZE - 1);
+
+    // Signatures individuelles des pairs
     if (nb <= 3)
     {
-        for (int i = 0; i < nb; i++)
+        for (int i = 1; i <= nb; i++)
         {
-            // TODO : Ici pour signature_individuelle on doit avoir un tableau avec tout les pairs, leurs id et signature
-            msgs[msg_index] = signature_individuelle(5, "signature pairs");
-            msg_index++;
+            msgs[i] = signature_individuelle(i, "SIG_PAIR");
+            if (!msgs[i])
+            {
+                free_messages(msgs, i); // Libère les messages déjà alloués
+                return NULL;
+            }
         }
     }
     else
@@ -54,149 +85,286 @@ message *processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
 }
 
 // Remplir une structure pour signature individuel
-message signature_individuelle(uint16_t id, char *sig)
+message *signature_individuelle(uint16_t id, char *sig)
 {
-    message m;
-    initialize_message(&m);
-    m.id = id;
-    strcpy(m.sig, sig);
-    m.lsig = strlen(sig);
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
 
-    return m;
-}
+    if (strlen(sig) >= SIG_SIZE)
+    {
+        fprintf(stderr, "Taille de la signature trop grande.\n");
+        return NULL;
+    }
+    initialize_message(m);
+    m->id = id;
+    m->lsig = strlen(sig);
+    strncpy(m->sig, sig, m->lsig);
 
-message message_code_only(uint8_t code)
-{
-    message m;
-    initialize_message(&m);
-    m.code = 3;
     return m;
 }
 
 // & rejoindre une enchere
-message rejoindre_enchere_mess1()
+message *rejoindre_enchere_mess1(void)
 {
-    return message_code_only(3);
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = 3;
+    return m;
 }
 
-message rejoindre_enchere_mess3(uint16_t id, uint16_t ip[8], uint16_t port)
+message *rejoindre_enchere_mess3(uint16_t id, uint8_t ip[16], uint16_t port)
 {
-    message m;
-    initialize_message(&m);
-    m.code = 4;
-    m.id = id;
-    memcpy(m.ip, ip, sizeof(m.ip));
-    m.port = port;
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = 4;
+    m->id = id;
+    memcpy(m->ip, ip, sizeof(m->ip));
+    m->port = port;
 
     return m;
 }
 
-message identifiant_valide()
+message *identifiant_valide(void)
 {
-    return message_code_only(50);
-}
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
 
-message identifiant_non_valide(uint16_t id)
-{
-    message m;
-    initialize_message(&m);
-    m.code = 51;
-    m.id = id;
-
+    initialize_message(m);
+    m->code = 50;
     return m;
 }
 
-message suffixe_info(uint16_t id, uint16_t ip[8], uint16_t port, char *cle)
+message *identifiant_non_valide(uint16_t id)
 {
-    message m;
-    initialize_message(&m);
-    m.id = id;
-    memcpy(m.ip, ip, sizeof(m.ip));
-    m.port = port;
-    strcpy(m.cle, cle);
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = 51;
+    m->id = id;
     return m;
 }
 
-message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port, char *cle)
+message *suffixe_info(uint16_t id, uint8_t ip[16], uint16_t port, char *cle)
 {
-    message m = suffixe_info(id, ip, port, cle);
-    m.code = 5;
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
 
-    return m;
-}
-
-message rejoindre_enchere_mess5(uint16_t id, uint16_t ip[8], uint16_t port, char *cle)
-{
-    message m = suffixe_info(id, ip, port, cle);
-    m.code = 6;
-    return m;
-}
-
-message *rejoindre_enchere_mess6(uint16_t id, uint16_t ip[8], uint16_t port, uint16_t nb)
-{
-    message *msgs = malloc(sizeof(message) * (nb + 1));
-    if (msgs == NULL)
+    if (strlen(cle) > CLE_SIZE)
     {
-        perror("malloc");
+        fprintf(stderr, "Taille de la clé trop grande.\n");
         return NULL;
     }
-    for (int i = 0; i < nb + 1; i++)
+
+    initialize_message(m);
+    m->id = id;
+    memcpy(m->ip, ip, sizeof(m->ip));
+    m->port = port;
+    strncpy(m->cle, cle, CLE_SIZE - 1);
+    return m;
+}
+
+message *rejoindre_enchere_mess4(uint16_t id, uint8_t ip[16], uint16_t port, char *cle)
+{
+    message *m = suffixe_info(id, ip, port, cle);
+    if (!m)
+        return NULL;
+
+    m->code = 5;
+    return m;
+}
+
+message *rejoindre_enchere_mess5(uint16_t id, uint8_t ip[16], uint16_t port, char *cle)
+{
+    if (strlen(cle) >= CLE_SIZE)
     {
-        initialize_message(&msgs[i]);
+        fprintf(stderr, "Taille de la clé trop grande.\n");
+        return NULL;
     }
-    int index = 0;
-    msgs[0].code = 7;
-    msgs[0].id = id;
-    memcpy(msgs[0].ip, ip, sizeof(msgs[0].ip));
-    msgs[0].port = port;
-    msgs[0].nb = nb;
+    message *m = suffixe_info(id, ip, port, cle);
+    if (!m)
+        return NULL;
 
-    index++;
+    m->code = 6;
+    return m;
+}
 
-    while (index <= nb)
+// TODO : peut etre donner direct a la fonction le tableau des paires ( à gamberger )
+message **rejoindre_enchere_mess6(uint16_t id, uint8_t ip[16], uint16_t port, uint16_t nb)
+{
+    if (nb == 0)
+        return NULL;
+
+    message **msgs = malloc(sizeof(message *) * (nb + 1));
+    if (!msgs)
+        return NULL;
+
+    // Message principal
+    msgs[0] = malloc(sizeof(message));
+    if (!msgs[0])
     {
-        printf("Index : %d\n", index);
-        message m = suffixe_info(index, (uint16_t[]){1, 1, 1, 1, 1, 1, 1, 1}, 23, "cle");
-        msgs[index] = m;
-        index++;
+        free(msgs);
+        return NULL;
     }
+    initialize_message(msgs[0]);
+    msgs[0]->code = 7;
+    msgs[0]->id = id;
+    memcpy(msgs[0]->ip, ip, sizeof(msgs[0]->ip));
+    msgs[0]->port = port;
+    msgs[0]->nb = nb;
 
-    printf("Index : %d\n", index);
+    // Messages des pairs
+    for (int i = 1; i <= nb; i++)
+    {
+        msgs[i] = suffixe_info(i, (uint8_t[]){0xfa, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01}, 23, "0123456789012345678901234567890123456789012345678");
+        if (!msgs[i])
+        {
+            free_messages(msgs, i);
+            return NULL;
+        }
+    }
 
     return msgs;
 }
 
-// & éroulement d'une vente
-message initier_vente(uint16_t id, uint32_t numv, uint32_t prix)
+// & déroulement d'une vente
+message *initier_vente(uint16_t id, uint32_t numv, uint32_t prix)
 {
-    message m;
-    m.code = 8;
-    m.id = id;
-    m.numv = numv;
-    m.prix = prix;
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
 
+    initialize_message(m);
+    m->code = 8;
+    m->id = id;
+    m->numv = numv;
+    m->prix = prix;
     return m;
 }
 
-message encherir_vente(uint16_t id, uint32_t numv, uint32_t prix)
+message *encherir_vente(uint16_t id, uint32_t numv, uint32_t prix)
 {
-    message m;
-    m.code = 9;
-    m.id = id;
-    m.numv = numv;
-    m.prix = prix;
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
 
+    initialize_message(m);
+    m->code = 9;
+    m->id = id;
+    m->numv = numv;
+    m->prix = prix;
     return m;
 }
 
-// TODO : revoir ça (page 7)
-message encherir_superviseur(uint16_t id, uint32_t numv, uint32_t prix)
+// TODO : à tester
+void encherir_superviseur(message *m)
 {
-    message m;
-    m.code = 10;
-    m.id = id;
-    m.numv = numv;
-    m.prix = prix;
+    if (!m)
+        return;
+    m->code = 10;
+}
 
+// & finalisation de la vente
+
+message *finalisation_mess1(uint16_t id, uint32_t numv, uint32_t prix)
+{
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = 11;
+    m->id = id;
+    m->numv = numv;
+    m->prix = prix;
+    return m;
+}
+
+message *finalisation_mess2(uint16_t id, uint32_t numv, uint32_t prix)
+{
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = 12;
+    m->id = id;
+    m->numv = numv;
+    m->prix = prix;
+    return m;
+}
+
+// & quitter le système
+
+message *quitter_enchere(uint16_t id)
+{
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = 13;
+    m->id = id;
+    return m;
+}
+
+// & messages non valide
+
+message *rejet_enchere(uint8_t code, uint16_t id, uint32_t numv, uint32_t prix)
+{
+    if (code != 14 && code != 15)
+    {
+        fprintf(stderr, "Code de rejet invalide: %u\n", code);
+        return NULL;
+    }
+
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = code;
+    m->id = id;
+    m->numv = numv;
+    m->prix = prix;
+    return m;
+}
+
+// & gestion pairs qui repondent plus
+
+message *disparition_superviseur(uint16_t id, uint32_t numv)
+{
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+
+    initialize_message(m);
+    m->code = 16;
+    m->id = id;
+    m->numv = numv;
+    return m;
+}
+// TODO : soit lui donner en arg un tableau avec les id des disparus soit le tableau est une var globale
+message *disparition_pair(uint16_t id, uint16_t nb)
+{
+    message *m = malloc(sizeof(message));
+    if (!m)
+        return NULL;
+    initialize_message(m);
+    m->code = 18;
+    m->id = id;
+    m->nb = nb;
+
+    // TODO : faire une concaténation
     return m;
 }

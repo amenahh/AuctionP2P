@@ -6,154 +6,294 @@
 
 #include "../utils/struct_mess.h"
 
-int struct2buf(message m, char *buf)
+// SECTION : Conversion structure -> buffer
+int struct2buf(message *m, char *buf)
 {
     if (buf == NULL)
         return -1;
 
     // Vérifier la taille des champs avant copie
-    if (m.lmess >= MESS_SIZE || m.lsig >= SIG_SIZE)
+    if (m->lmess > MESS_SIZE || m->lsig > SIG_SIZE || strlen(m->cle) > CLE_SIZE)
     {
         return -1;
     }
 
-    // & Pour les champs d'un octet pas nécessaire de mettre en big-endian
-    memset(buf, 0, MESS_SIZE);
     int index = 0;
+
     // Code
-    memcpy(buf + index, &m.code, sizeof(uint8_t));
+    memcpy(buf + index, &m->code, sizeof(uint8_t));
     index += sizeof(uint8_t);
-    // ID
-    uint16_t id_be = htons(m.id);
+
+    // ID (convertir en big-endian)
+    uint16_t id_be = htons(m->id);
     memcpy(buf + index, &id_be, sizeof(uint16_t));
     index += sizeof(uint16_t);
+
     // Longueur du message
-    memcpy(buf + index, &m.lmess, sizeof(uint8_t));
+    memcpy(buf + index, &m->lmess, sizeof(uint8_t));
     index += sizeof(uint8_t);
+
     // Longueur de la signature
-    memcpy(buf + index, &m.lsig, sizeof(uint8_t));
+    memcpy(buf + index, &m->lsig, sizeof(uint8_t));
     index += sizeof(uint8_t);
+
     // Message
-    memcpy(buf + index, m.mess, strlen(m.mess) + 1);
-    index += strlen(m.mess) + 1;
+    memcpy(buf + index, m->mess, m->lmess);
+    index += m->lmess;
+
     // Signature
-    memcpy(buf + index, m.sig, strlen(m.sig) + 1);
-    index += strlen(m.sig) + 1;
-    // Nombre de pairs (qui signe ou qui abandonne la vente)
-    uint16_t nb_be = htons(m.nb);
+    memcpy(buf + index, m->sig, m->lsig);
+    index += m->lsig;
+
+    // Nombre de pairs
+    uint16_t nb_be = htons(m->nb);
     memcpy(buf + index, &nb_be, sizeof(uint16_t));
     index += sizeof(uint16_t);
+
     // Numéro de la vente
-    uint32_t numv_be = htonl(m.numv);
+    uint32_t numv_be = htonl(m->numv);
     memcpy(buf + index, &numv_be, sizeof(uint32_t));
     index += sizeof(uint32_t);
+
     // Prix de la vente
-    uint32_t prix_be = htonl(m.prix);
+    uint32_t prix_be = htonl(m->prix);
     memcpy(buf + index, &prix_be, sizeof(uint32_t));
     index += sizeof(uint32_t);
+
     // Adresse IP
-    uint16_t ip_be[8];
-    for (int i = 0; i < 8; i++)
-    {
-        ip_be[i] = htons(m.ip[i]);
-    }
-    memcpy(buf + index, ip_be, sizeof(ip_be));
-    index += sizeof(ip_be);
+    memcpy(buf + index, m->ip, sizeof(m->ip));
+    index += sizeof(m->ip);
+
     // Port
-    uint16_t port_be = htons(m.port);
+    uint16_t port_be = htons(m->port);
     memcpy(buf + index, &port_be, sizeof(uint16_t));
     index += sizeof(uint16_t);
+
     // Clé
-    memcpy(buf + index, m.cle, strlen(m.cle) + 1);
-    index += strlen(m.cle) + 1;
+    memcpy(buf + index, m->cle, strlen(m->cle));
+    index += strlen(m->cle);
+
+    // Ajouter \r\n à la fin du buffer pour TCP
+    buf[index++] = '\r';
+    buf[index++] = '\n';
 
     return index;
 }
 
-void print_message(message *msg)
+message *buf2struct(char *buffer, int *len)
 {
-    printf("+----------------------+-----------------------------------------+\n");
-    printf("| Field                | Value                                   |\n");
-    printf("+----------------------+-----------------------------------------+\n");
-
-    // Affiche le code seulement s'il n'est pas 0
-    if (msg->code != 0)
-        printf("| code                 | %-39u |\n", msg->code);
-
-    // Affiche l'ID seulement s'il n'est pas 0
-    if (msg->id != 0)
-        printf("| id                   | %-39u |\n", msg->id);
-
-    // Affiche lmess et le message seulement si lmess n'est pas 0
-    if (msg->lmess != 0)
+    message *m = malloc(sizeof(message));
+    if (m == NULL)
     {
-        printf("| lmess                | %-39u |\n", msg->lmess);
-
-        // Affiche le message avec une terminaison correcte
-        char mess_display[MESS_SIZE + 1];
-        strncpy(mess_display, msg->mess, msg->lmess);
-        mess_display[msg->lmess] = '\0';
-        printf("| mess                 | %-39.39s |\n", mess_display);
+        return NULL; // Échec de l'allocation
     }
 
-    // Affiche lsig et la signature seulement si lsig n'est pas 0
-    if (msg->lsig != 0)
-    {
-        printf("| lsig                 | %-39u |\n", msg->lsig);
+    *len = 0;
 
-        // Affiche la signature avec une terminaison correcte
-        char sig_display[SIG_SIZE + 1];
-        strncpy(sig_display, msg->sig, msg->lsig);
-        sig_display[msg->lsig] = '\0';
-        printf("| sig                  | %-39.39s |\n", sig_display);
+    // Code
+    memcpy(&m->code, buffer + *len, sizeof(uint8_t));
+    *len += sizeof(uint8_t);
+
+    // ID (convertir en little-endian)
+    uint16_t id_be;
+    memcpy(&id_be, buffer + *len, sizeof(uint16_t));
+    m->id = ntohs(id_be);
+    *len += sizeof(uint16_t);
+
+    // Longueur du message
+    memcpy(&m->lmess, buffer + *len, sizeof(uint8_t));
+    *len += sizeof(uint8_t);
+
+    // Longueur de la signature
+    memcpy(&m->lsig, buffer + *len, sizeof(uint8_t));
+    *len += sizeof(uint8_t);
+
+    // Message
+    memcpy(m->mess, buffer + *len, m->lmess);
+    m->mess[m->lmess] = '\0';
+    *len += m->lmess;
+
+    // Signature
+    memcpy(m->sig, buffer + *len, m->lsig);
+    m->sig[m->lsig] = '\0'; // Assure la terminaison si nécessaire
+    *len += m->lsig;
+
+    // Nombre de pairs
+    uint16_t nb_le;
+    memcpy(&nb_le, buffer + *len, sizeof(uint16_t));
+    m->nb = ntohs(nb_le);
+    *len += sizeof(uint16_t);
+
+    // Numéro de la vente
+    uint32_t numv_le;
+    memcpy(&numv_le, buffer + *len, sizeof(uint32_t));
+    m->numv = ntohl(numv_le);
+    *len += sizeof(uint32_t);
+
+    // Prix de la vente
+    uint32_t prix_le;
+    memcpy(&prix_le, buffer + *len, sizeof(uint32_t));
+    m->prix = ntohl(prix_le);
+    *len += sizeof(uint32_t);
+
+    // Adresse IP
+    memcpy(m->ip, buffer + *len, sizeof(m->ip));
+    *len += sizeof(m->ip);
+
+    // Port
+    uint16_t port_le;
+    memcpy(&port_le, buffer + *len, sizeof(uint16_t));
+    m->port = ntohs(port_le);
+    *len += sizeof(uint16_t);
+
+    // Clé - Ici on ne cherche plus nécessairement \r\n pour la fin
+    char *end = strstr(buffer + *len, "\r\n");
+    int remaining_len;
+
+    if (end != NULL)
+    {
+        // Si on trouve \r\n, calculer la longueur jusqu'à ce délimiteur
+        remaining_len = end - (buffer + *len);
+
+        // S'assurer que la taille ne dépasse pas CLE_SIZE
+        if (remaining_len >= CLE_SIZE)
+            remaining_len = CLE_SIZE - 1;
+
+        memcpy(m->cle, buffer + *len, remaining_len);
+        m->cle[remaining_len] = '\0';
+        *len += remaining_len;
+
+        // Ignorer \r\n à la fin
+        *len += 2;
     }
-
-    // Affiche nb seulement s'il n'est pas 0
-    if (msg->nb != 0)
-        printf("| nb                   | %-39u |\n", msg->nb);
-
-    // Affiche numv seulement s'il n'est pas 0
-    if (msg->numv != 0)
-        printf("| numv                 | %-39u |\n", msg->numv);
-
-    // Affiche prix seulement s'il n'est pas 0
-    if (msg->prix != 0)
-        printf("| prix                 | %-39u |\n", msg->prix);
-
-    // Vérifie si l'adresse IP n'est pas composée que de 0
-    int ip_is_zero = 1;
-    for (int i = 0; i < 8; i++)
+    else
     {
-        if (msg->ip[i] != 0)
+        // Si pas de \r\n (cas des messages intermédiaires), utiliser strlen
+        remaining_len = strlen(buffer + *len);
+        if (remaining_len >= CLE_SIZE)
+            remaining_len = CLE_SIZE - 1;
+
+        if (remaining_len > 0)
         {
-            ip_is_zero = 0;
-            break;
+            memcpy(m->cle, buffer + *len, remaining_len);
+            m->cle[remaining_len] = '\0';
+            *len += remaining_len;
+        }
+        else
+        {
+            m->cle[0] = '\0';
         }
     }
 
-    // Affiche l'adresse IP seulement si elle n'est pas composée que de zéros
-    if (!ip_is_zero)
-    {
-        char ip_str[40];
-        snprintf(ip_str, sizeof(ip_str), "%04x:%04x:%04x:%04x:%04x:%04x:%04x:%04x",
-                 msg->ip[0], msg->ip[1], msg->ip[2], msg->ip[3],
-                 msg->ip[4], msg->ip[5], msg->ip[6], msg->ip[7]);
-        printf("| ip                   | %-39s |\n", ip_str);
-    }
-
-    // Affiche le port seulement s'il n'est pas 0
-    if (msg->port != 0)
-        printf("| port                 | %-39u |\n", msg->port);
-
-    // Affiche la clé seulement si elle n'est pas vide
-    if (msg->cle[0] != '\0')
-        printf("| cle                  | %-39.39s |\n", msg->cle);
-
-    printf("+----------------------+-----------------------------------------+\n");
+    return m;
 }
 
+// SECTION : Conversion tableau de structures -> buffer
+int structs2buf(message **msgs, int count, char *buffer)
+{
+    int total_size = 0;
+
+    for (int i = 0; i < count; i++)
+    {
+        printf("count : %d, total_size : %d\n", count, total_size);
+
+        int msg_size = struct2buf(msgs[i], buffer + total_size);
+        printf("message size : %d\n", msg_size);
+        if (msg_size < 0)
+        {
+            return -1; // Erreur de sérialisation
+        }
+
+        if (total_size + msg_size > MTU)
+        {
+            fprintf(stderr, "Erreur: le buffer est trop petit pour contenir tous les messages\n");
+            return -1;
+        }
+
+        // Si ce n'est pas le dernier message, on retire \r\n
+        if (i < count - 1)
+        {
+            total_size += msg_size - 2; // -2 pour ignorer \r\n entre les messages
+        }
+        else
+        {
+            total_size += msg_size; // On garde \r\n pour le dernier message
+        }
+    }
+
+    printf("total_size : %d\n", total_size);
+    return total_size;
+}
+
+message **buf2structs(char *buffer, int *count, int lenbuffer)
+{
+    *count = 0;
+    int index = 0;
+    int capacity = 4; // Capacité initiale
+
+    message **msgs = malloc(capacity * sizeof(message *));
+    if (!msgs)
+        return NULL;
+
+    while (index < lenbuffer)
+    {
+        if (*count >= capacity)
+        {
+            capacity *= 2;
+            message **tmp = realloc(msgs, capacity * sizeof(message *));
+            if (!tmp)
+            {
+                free_messages(msgs, *count);
+                return NULL;
+            }
+            msgs = tmp;
+        }
+
+        // Extraire le message à partir du buffer
+        int read;
+        msgs[*count] = buf2struct(buffer + index, &read);
+
+        // Vérifier si la désérialisation a fonctionné
+        if (msgs[*count] == NULL || read <= 0)
+        {
+            fprintf(stderr, "Erreur de désérialisation à l'index %d\n", index);
+            break;
+        }
+
+        // Debugging - pour vérifier ce qui est lu
+        printf("Message %d désérialisé: index=%d, taille=%d\n", *count, index, read);
+
+        // Avancer l'index et incrémenter le compteur
+        index += read;
+        (*count)++;
+
+        // Gérer le cas où il n'y a pas de \r\n entre les messages
+        // Si nous sommes à la fin des données ou s'il y a un \r\n, ne rien faire
+        // Sinon, chercher si le message suivant commence par un code valide
+        if (index < lenbuffer && !(buffer[index - 2] == '\r' && buffer[index - 1] == '\n'))
+        {
+            // Aucun \r\n détecté alors que nous ne sommes pas à la fin du buffer
+            // Cela peut arriver car structs2buf() supprime \r\n entre les messages
+            printf("Pas de \\r\\n détecté à l'index %d, continuons la lecture\n", index);
+        }
+    }
+
+    // Ajuster la taille finale du tableau
+    if (*count > 0)
+    {
+        message **tmp = realloc(msgs, (*count) * sizeof(message *));
+        if (tmp)
+            msgs = tmp;
+    }
+
+    return msgs;
+}
+// SECTION : Fonctions utilitaires
 void initialize_message(message *m)
 {
+    if (!m)
+        return;
+
     m->code = 0;
     m->id = 0;
     m->lmess = 0;
@@ -168,131 +308,93 @@ void initialize_message(message *m)
     m->cle[0] = '\0';
 }
 
-message buf2struct(char *buffer, int *len)
+void free_message(message *m)
 {
-    message m;
-    *len = 0;
-
-    memcpy(&m.code, buffer + *len, sizeof(uint8_t));
-    *len += sizeof(uint8_t);
-
-    uint16_t id_be;
-    memcpy(&id_be, buffer + *len, sizeof(uint16_t));
-    m.id = ntohs(id_be); // Conversion en little-endian
-    *len += sizeof(uint16_t);
-
-    memcpy(&m.lmess, buffer + *len, sizeof(uint8_t));
-    *len += sizeof(uint8_t);
-
-    memcpy(&m.lsig, buffer + *len, sizeof(uint8_t));
-    *len += sizeof(uint8_t);
-
-    strcpy(m.mess, buffer + *len);
-    *len += strlen(m.mess) + 1;
-
-    strcpy(m.sig, buffer + *len);
-    *len += strlen(m.sig) + 1;
-
-    uint16_t nb_le;
-    memcpy(&nb_le, buffer + *len, sizeof(uint16_t));
-    m.nb = ntohs(nb_le);
-    *len += sizeof(uint16_t);
-
-    uint32_t numv_le;
-    memcpy(&numv_le, buffer + *len, sizeof(uint32_t));
-    m.numv = ntohl(numv_le);
-    *len += sizeof(uint32_t);
-
-    uint32_t prix_le;
-    memcpy(&prix_le, buffer + *len, sizeof(uint32_t));
-    m.prix = ntohl(prix_le);
-    *len += sizeof(uint32_t);
-
-    uint16_t ip_le[8];
-    memcpy(ip_le, buffer + *len, sizeof(ip_le));
-    for (int i = 0; i < 8; i++)
-    {
-        m.ip[i] = ntohs(ip_le[i]);
-    }
-    *len += sizeof(m.ip);
-
-    uint16_t port_le;
-    memcpy(&port_le, buffer + *len, sizeof(uint16_t));
-    m.port = ntohs(port_le);
-    *len += sizeof(uint16_t);
-
-    strcpy(m.cle, buffer + *len);
-    *len += strlen(m.cle) + 1;
-
-    return m;
+    if (m)
+        free(m);
 }
 
-int structs2buf(message *msgs, int count, char *buffer)
+void free_messages(message **msgs, int count)
 {
-    int total_size = 0;
+    if (!msgs)
+        return;
 
     for (int i = 0; i < count; i++)
     {
-
-        printf("count : %d, total_size : %d, sizeof(message) : %ld\n", count, total_size, sizeof(msgs[i]));
-        if (total_size + sizeof(msgs[i]) > MTU)
-        {
-            fprintf(stderr, "Erreur: le buffer est trop petit pour contenir tous les messages\n");
-            return -1;
-        }
-
-        int msg_size = struct2buf(msgs[i], buffer + total_size);
-
-        if (msg_size <= 0)
-        {
-            return -1; // Erreur de sérialisation
-        }
-
-        total_size += msg_size;
+        free(msgs[i]);
     }
-    printf("total_size : %d\n", total_size);
-
-    return total_size;
+    free(msgs);
 }
 
-message *buf2structs(char *buffer, int *count, int lenbuffer)
+void print_message(message *msg)
 {
-    *count = 0;
-    int index = 0;
-    int buffer_len = lenbuffer;
-    int capacity = 4; // Commence petit, double si besoin
-    message *msgs = malloc(capacity * sizeof(message));
-    if (!msgs)
-        return NULL;
+    printf("+----------------------+-----------------------------------------+\n");
+    printf("| Field                | Value                                   |\n");
+    printf("+----------------------+-----------------------------------------+\n");
 
-    while (index < buffer_len)
+    if (msg->code != 0)
+        printf("| code                 | %-39u |\n", msg->code);
+
+    if (msg->id != 0)
+        printf("| id                   | %-39u |\n", msg->id);
+
+    if (msg->lmess != 0)
     {
-        if (*count >= capacity)
+        printf("| lmess                | %-39u |\n", msg->lmess);
+        char mess_display[MESS_SIZE + 1];
+        strncpy(mess_display, msg->mess, msg->lmess);
+        mess_display[msg->lmess] = '\0';
+        printf("| mess                 | %s |\n", mess_display);
+    }
+
+    if (msg->lsig != 0)
+    {
+        printf("| lsig                 | %-39u |\n", msg->lsig);
+        char sig_display[SIG_SIZE + 1];
+        strncpy(sig_display, msg->sig, msg->lsig);
+        sig_display[msg->lsig] = '\0';
+        printf("| sig                  | %s |\n", sig_display);
+    }
+
+    if (msg->nb != 0)
+        printf("| nb                   | %-39u |\n", msg->nb);
+
+    if (msg->numv != 0)
+        printf("| numv                 | %-39u |\n", msg->numv);
+
+    if (msg->prix != 0)
+        printf("| prix                 | %-39u |\n", msg->prix);
+
+    int ip_is_zero = 1;
+    for (int i = 0; i < 16; i++)
+    {
+        if (msg->ip[i] != 0)
         {
-            capacity *= 2;
-            message *tmp = realloc(msgs, capacity * sizeof(message));
-            if (!tmp)
-            {
-                free(msgs);
-                return NULL;
-            }
-            msgs = tmp;
-        }
-        initialize_message(&msgs[*count]);
-        int read;
-        msgs[*count] = buf2struct(buffer + index, &read);
-
-        if (read <= 0)
+            ip_is_zero = 0;
             break;
+        }
+    }
 
-        index += read;
-        (*count)++;
-    }
-    if (*count > 0)
+    if (!ip_is_zero)
     {
-        message *tmp = realloc(msgs, (*count) * sizeof(message));
-        if (tmp)
-            msgs = tmp;
+        char ip_str[50]; // Un peu plus d'espace pour être sûr
+        snprintf(ip_str, sizeof(ip_str), "%x:%x:%x:%x:%x:%x:%x:%x",
+                 (msg->ip[0] << 8) | msg->ip[1],
+                 (msg->ip[2] << 8) | msg->ip[3],
+                 (msg->ip[4] << 8) | msg->ip[5],
+                 (msg->ip[6] << 8) | msg->ip[7],
+                 (msg->ip[8] << 8) | msg->ip[9],
+                 (msg->ip[10] << 8) | msg->ip[11],
+                 (msg->ip[12] << 8) | msg->ip[13],
+                 (msg->ip[14] << 8) | msg->ip[15]);
+        printf("| ip                   | %-39s |\n", ip_str);
     }
-    return msgs;
+
+    if (msg->port != 0)
+        printf("| port                 | %-39u |\n", msg->port);
+
+    if (msg->cle[0] != '\0')
+        printf("| cle                  | %-39.39s |\n", msg->cle);
+
+    printf("+----------------------+-----------------------------------------+\n");
 }
