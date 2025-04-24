@@ -7,6 +7,38 @@
 #include <string.h>
 #include <time.h>
 #include <sys/select.h>
+#include <stdio.h>
+#include <arpa/inet.h>
+
+
+void print_peer_info( Peer *peer) {
+    char ip_str[INET6_ADDRSTRLEN];
+    
+    // Convert binary IPv6 address to printable string
+    inet_ntop(AF_INET6, &peer->ip, ip_str, sizeof(ip_str));
+    
+    printf("Peer Information:\n");
+    printf("-----------------\n");
+    printf("ID: %u\n", peer->id);
+    printf("IP Address: %s\n", ip_str);
+    printf("Port: %d\n", peer->port);
+    
+    // Print public key (first 16 chars for brevity, then ellipsis)
+    // printf("Public Key: ");
+    // for (int i = 0; i < 16 && peer->public_key[i] != '\0'; i++) {
+    //     putchar(peer->public_key[i]);
+    // }
+    printf("...\n");
+    
+    // Print last seen time if available
+    if (peer->last_seen != 0) {
+        printf("Last Seen: %s", ctime(&peer->last_seen));  // ctime adds newline
+    } else {
+        printf("Last Seen: Never\n");
+    }
+    printf("\n");
+}
+
 
 PeerList *peer_list_create(size_t initial_capacity) {
     PeerList *list = malloc(sizeof(PeerList));

@@ -16,11 +16,15 @@
 #include <net/if.h>
 #include <errno.h>
 
-
+/* Prend en compte les tarsnitions big endian - little endian */
 void convert_ip(uint16_t ip16[8], uint8_t ip8[16]) {
     for (int i = 0; i < 8; i++) {
-        ip8[i * 2] = (ip16[i] >> 8) & 0xFF; // High byte
-        ip8[i * 2 + 1] = ip16[i] & 0xFF;    // Low byte
+        // Convert from network byte order (big-endian) to host byte order
+        uint16_t corrected = ntohs(ip16[i]);
+        
+        // Now split into bytes
+        ip8[i * 2] = (corrected >> 8) & 0xFF;  // High byte
+        ip8[i * 2 + 1] = corrected & 0xFF;     // Low byte
     }
 }
 
@@ -102,6 +106,24 @@ int create_tcp_listener(uint16_t port) {
 }
 
 
+void print_ipv6_address(uint8_t ip[16]) {
+    char ip_str[INET6_ADDRSTRLEN]; // Buffer to store the string representation of the IP
+    struct in6_addr addr;
+
+    // Copy the uint8_t array into the in6_addr structure
+    memcpy(&addr.s6_addr, ip, 16);
+
+    // Convert the binary IPv6 address to a readable string
+    if (inet_ntop(AF_INET6, &addr, ip_str, sizeof(ip_str)) == NULL) {
+        perror("inet_ntop failed");
+        return;
+    }
+
+    // Print the IPv6 address
+    printf("IPv6 Address: %s\n", ip_str);
+}
+
+
 int accept_tcp_connection(int tcp_sock) {
     struct sockaddr_in6 client_addr;
     socklen_t addr_len = sizeof(client_addr);
@@ -124,7 +146,12 @@ int accept_tcp_connection(int tcp_sock) {
     return client_sock;
 }
 
+
+
 int connect_to_peer( uint8_t ip[16], uint16_t port) {
+    // printf("I am going to connect to a peer that has the following adress : ");
+    // print_ipv6_address(ip);
+    printf("Aand the port is : %d\n", port);
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
         perror("TCP socket creation failed");
@@ -181,7 +208,7 @@ ssize_t send_message_to_liaison_addr(int udp_sock, message *msg) {
                          buffer, 
                          len, 
                          0, 
-                         (const struct sockaddr *)&mcast_addr, 
+                         ( struct sockaddr *)&mcast_addr, 
                          sizeof(mcast_addr));
     
     if (sent < 0) {
@@ -189,6 +216,38 @@ ssize_t send_message_to_liaison_addr(int udp_sock, message *msg) {
     }
 
     return sent;
+}
+
+
+ int send_message_udp_unicast(int udp_sock,  message *msg,  struct sockaddr_in6 *dest_addr) {
+    // Convert the message struct to a byte buffer
+    // printf("I am going to send a CODE 4 in UDP UNICAST to the person who just connected and this is the msg : \n");
+    // print_message(*msg);
+    char buffer[sizeof(message)];
+    struct2buf(*msg, buffer);  // Using your existing struct2buf function
+
+    // Send the message
+    ssize_t bytes_sent = sendto(udp_sock, 
+                               buffer, 
+                               sizeof(buffer), 
+                               0,
+                               ( struct sockaddr *)dest_addr,
+                               sizeof(struct sockaddr_in6));
+
+    if (bytes_sent < 0) {
+        perror("UDP unicast send failed");
+        return -1;
+    }
+
+    // Optional debug output
+    char addr_str[INET6_ADDRSTRLEN];
+    inet_ntop(AF_INET6, &dest_addr->sin6_addr, addr_str, INET6_ADDRSTRLEN);
+    printf("Sent %zd bytes to [%s]:%d\n", 
+           bytes_sent, 
+           addr_str, 
+           ntohs(dest_addr->sin6_port));
+
+    return 0;
 }
 
 ssize_t send_message(int sock,  message *msg) {

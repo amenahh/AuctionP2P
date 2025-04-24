@@ -11,7 +11,7 @@
 
 
 
-
+void print_peer_info( Peer *peer);
 PeerList *peer_list_create(size_t initial_capacity);
 void peer_list_destroy(PeerList *list);
 int peer_list_add(PeerList *list,  Peer *peer);

@@ -29,6 +29,7 @@ int join_existing_network(PeerList *peers, int udp_sock) {
             perror("Failed to send join request");
             continue;
         }
+        
 
         /*Si qlq est deja sur le reseau , je suis cense recevoir msg : (code=4+ses infos) en udp unicast */
         message response;
@@ -37,7 +38,8 @@ int join_existing_network(PeerList *peers, int udp_sock) {
         socklen_t addr_len = sizeof(sender_addr);
 /*Extraire nest aps necessaire ici mais pas envie de reecire une autre methode*/
 //TODO a voir si je ne peux pas juste mettre NULL A LA PLACE DE SENDER_ADDR
-        int ret = receive_message_udp_and_extract_adr(udp_sock, &response,&sender_addr, &addr_len, 5 );
+        int ret = receive_message_udp_and_extract_adr(udp_sock, &response,&sender_addr, &addr_len, 8 );
+        sleep(1);
         if (ret > 0 && response.code == 4) { // PEER_INFO_CODE
             printf("Received peer info from ID %d\n", response.id);
             
@@ -63,7 +65,7 @@ int join_existing_network(PeerList *peers, int udp_sock) {
             message conn_req = create_peer_connection_request(
                 peers->self_id, 
                 peers->peers[0].ip, // Our IP
-                PEER_PORT,         // Our port
+                peers->peers[0].port,         // Our port
                 peers->peers[0].public_key
             );
             
@@ -177,15 +179,23 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers) {
                 while (peer_list_find(peers, new_id)) new_id++;
                 
                 response = create_id_confirmation(new_id);
+                /*On envoie le code 51 avec toutes les ifnos */
+                printf("SENDING CODE 51 with new ID\n");
+
                 send_message(client_sock, &response);
                 
                 // Update request with new ID
                 request.id = new_id;
             } else {
                 response.code = 50; // ID_ACCEPTED_CODE
+                printf("SENDING CODE 50\n");
                 send_message(client_sock, &response);
             }
 
+            /* CODE 6 : On envoie a tous les pairs TCP les identifiants du nouvel arrive ( ID | IP | PORT | CLE)*/
+
+
+            /*CODE 7 on envoie la liste des pairs deja sur le reseau au nouvel arrive*/
             // Add new peer to our list
             Peer new_peer = {
                 .id = request.id,
@@ -195,8 +205,10 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers) {
             strncpy(new_peer.public_key, request.cle, sizeof(new_peer.public_key));
             peer_list_add(peers, &new_peer);
 
+            printf("the size is currently : %ld\n", peers->count);
             // Send peer list back
             response = create_peer_list(peers, peers->enchere_ip, peers->enchere_port);
+            printf("SENDING CODE 7 to the new pair that joined us\n");
             send_message(client_sock, &response);
             break;
         }
@@ -221,7 +233,7 @@ int main() {
     // Initialize our own peer info
     peers->self_id = rand() % 65535 + 1; // Random ID between 1 and 65535
     peers->peers[0].id = peers->self_id;
-    peers->peers[0].port = PEER_PORT;
+    peers->peers[0].port = LIAISON_PORT;
     peers->count = 1;
     /*We set up the ip and port */
     struct ifaddrs *ifaddr, *ifa;
@@ -254,10 +266,12 @@ int main() {
         fprintf(stderr, "Could not find IPv6 address for eth0\n");
         exit(EXIT_FAILURE);
     }
+    /*We print our info to see */
+    print_peer_info(&peers->peers[0]);
 
     // Create network sockets
     int udp_sock = create_udp_socket(LIAISON_IP, LIAISON_PORT, "eth0");
-    int tcp_sock = create_tcp_listener(PEER_PORT);
+    int tcp_sock = create_tcp_listener(LIAISON_PORT);
     
     if (udp_sock < 0 || tcp_sock < 0) {
         peer_list_destroy(peers);
@@ -312,8 +326,10 @@ int main() {
                         peers->peers[0].port
                     );
                     
-                    // TODO: Need to get sender address to respond directly
-                    send_message(udp_sock, &response);
+                    /*Envoi du Message avec CODE=4 + nos infos pour permettre une connexion tcp*/ 
+                    if (send_message_udp_unicast(udp_sock, &response, &sender_addr) != 0) {
+                        fprintf(stderr, "Failed to send UDP response\n");
+                    }
                 }
             }
         }

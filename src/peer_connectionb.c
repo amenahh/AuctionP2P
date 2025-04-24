@@ -45,7 +45,7 @@ int main() {
 
     // Configuration reseau
     int udp_sock = create_udp_socket(LIAISON_IP, LIAISON_PORT, "eth0");
-    int tcp_sock = create_tcp_listener(PEER_PORT);
+    int tcp_sock = create_tcp_listener(LIAISON_PORT);
     
     if (udp_sock < 0 || tcp_sock < 0) {
         peer_list_destroy(peers);
