@@ -1,5 +1,5 @@
 // peer.c
-#include "../headers/peer.h"
+#include "../headers/peers.h"
 #include "../headers/network.h"
 #include "../headers/struct_mess.h"
 #include <stdlib.h>

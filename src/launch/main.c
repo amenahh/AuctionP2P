@@ -1,4 +1,6 @@
-#include "../headers/peer.h"
+#include "../headers/peers.h"
+#include "../headers/structs/config.h"
+
 #include "../headers/network.h"
 #include "../headers/struct_mess.h"
 #include <sys/select.h>
@@ -14,25 +16,28 @@
 #include <string.h>
 #include <time.h>
 
-#define LIAISON_IP "ff15::1234"
-#define LIAISON_PORT 1234
-#define PEER_PORT 12345
-#define JOIN_TIMEOUT 5
-#define MAX_JOIN_ATTEMPTS 3
 
+
+/** Retourne 0 si on est le premier pair a rejoindre */
 int join_existing_network(PeerList *peers, int udp_sock) {
-    message join_msg = create_join_request();
+    message join_msg = create_join_request(); /*On creer un message (CODE = 3 )*/
     
     for (int attempt = 0; attempt < MAX_JOIN_ATTEMPTS; attempt++) {
         printf("Attempt %d to join network...\n", attempt + 1);
-        
-        if (send_message(udp_sock, &join_msg) < 0) {
+
+        if (send_message_to_liaison_addr(udp_sock, &join_msg) < 0) {
             perror("Failed to send join request");
             continue;
         }
 
+        /*Si qlq est deja sur le reseau , je suis cense recevoir msg : (code=4+ses infos) en udp unicast */
         message response;
-        int ret = receive_message(udp_sock, &response, JOIN_TIMEOUT);
+
+        struct sockaddr_in6 sender_addr;
+        socklen_t addr_len = sizeof(sender_addr);
+/*Extraire nest aps necessaire ici mais pas envie de reecire une autre methode*/
+//TODO a voir si je ne peux pas juste mettre NULL A LA PLACE DE SENDER_ADDR
+        int ret = receive_message_udp_and_extract_adr(udp_sock, &response,&sender_addr, &addr_len, 5 );
         if (ret > 0 && response.code == 4) { // PEER_INFO_CODE
             printf("Received peer info from ID %d\n", response.id);
             
@@ -45,13 +50,16 @@ int join_existing_network(PeerList *peers, int udp_sock) {
             peer_list_add(peers, &peer);
 
             // Establish TCP connection to this peer
-            int tcp_sock = connect_to_peer(response.ip, response.port);
+            uint8_t ip_converted[16];
+            convert_ip(response.ip, ip_converted);
+
+            int tcp_sock = connect_to_peer(ip_converted, response.port);
             if (tcp_sock < 0) {
                 fprintf(stderr, "Failed to connect to peer\n");
                 continue;
             }
 
-            // Send our info
+            /*On envoie un msg (code=5)+ nos infos (id, ip, port )*/ 
             message conn_req = create_peer_connection_request(
                 peers->self_id, 
                 peers->peers[0].ip, // Our IP
@@ -66,7 +74,7 @@ int join_existing_network(PeerList *peers, int udp_sock) {
             }
 
             // Get ID confirmation
-            if (receive_message(tcp_sock, &response, JOIN_TIMEOUT) <= 0) {
+            if (receive_message_tcp(tcp_sock, &response, JOIN_TIMEOUT) <= 0) {
                 perror("Failed to receive ID confirmation");
                 close_socket(tcp_sock);
                 continue;
@@ -77,9 +85,10 @@ int join_existing_network(PeerList *peers, int udp_sock) {
                 printf("Assigned new ID: %d\n", peers->self_id);
             }
 
-            // Get peer list
-            if (receive_message(tcp_sock, &response, JOIN_TIMEOUT) > 0 && response.code == 7) {
-                // peer_list_load(peers, &response); TODO A MODIFIER 
+            /* Je suis cense recevoir un message (code=7)+ infos de tous les pairs*/
+            if (receive_message_tcp(tcp_sock, &response, JOIN_TIMEOUT) > 0 && response.code == 7) {
+                //TODO A MODIFIER 
+                peer_list_load(peers, &response); 
                 memcpy(peers->enchere_ip, response.ip, 16);
                 peers->enchere_port = response.port;
             }
@@ -93,7 +102,7 @@ int join_existing_network(PeerList *peers, int udp_sock) {
 }
 
 
-message create_peer_list(const PeerList *peers, const uint8_t enchere_ip[16], uint16_t enchere_port) {
+message create_peer_list( PeerList *peers,  uint8_t enchere_ip[16], uint16_t enchere_port) {
     message msg = {0};
     msg.code = 7; // PEER_LIST_CODE as per specifications
     msg.id = peers->self_id;
@@ -118,7 +127,7 @@ message create_peer_list(const PeerList *peers, const uint8_t enchere_ip[16], ui
     // Concatenate all peer info into the message field
     char *ptr = msg.mess;
     for (size_t i = 0; i < peers->count; i++) {
-        const Peer *p = &peers->peers[i];
+         Peer *p = &peers->peers[i];
         
         // ID (2 bytes, network byte order)
         uint16_t net_id = htons(p->id);
@@ -153,7 +162,7 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers) {
     }
 
     message request;
-    if (receive_message(client_sock, &request, -1) <= 0) {
+    if (receive_message_tcp(client_sock, &request, -1) <= 0) {
         close_socket(client_sock);
         return;
     }
@@ -213,8 +222,38 @@ int main() {
     peers->self_id = rand() % 65535 + 1; // Random ID between 1 and 65535
     peers->peers[0].id = peers->self_id;
     peers->peers[0].port = PEER_PORT;
-    // TODO: Set our actual IP and public key
     peers->count = 1;
+    /*We set up the ip and port */
+    struct ifaddrs *ifaddr, *ifa;
+    if (getifaddrs(&ifaddr) == -1)
+    {
+        perror("getifaddrs failed");
+        exit(EXIT_FAILURE);
+    }
+
+    int ip_found = 0;
+
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+    {
+        if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != AF_INET6)
+            continue;
+
+        if (strcmp(ifa->ifa_name, "eth0") == 0)
+        {
+            struct sockaddr_in6 *addr = (struct sockaddr_in6 *)ifa->ifa_addr;
+            memcpy(peers->peers[0].ip, &addr->sin6_addr, 16);
+            ip_found = 1;
+            break;
+        }
+    }
+
+    freeifaddrs(ifaddr);
+
+    if (!ip_found)
+    {
+        fprintf(stderr, "Could not find IPv6 address for eth0\n");
+        exit(EXIT_FAILURE);
+    }
 
     // Create network sockets
     int udp_sock = create_udp_socket(LIAISON_IP, LIAISON_PORT, "eth0");
@@ -229,9 +268,16 @@ int main() {
     if (join_existing_network(peers, udp_sock) < 0) {
         printf("No existing network found. Creating new network.\n");
         // We are the first peer - initialize multicast address
-        memcpy(peers->enchere_ip, (uint8_t[]){0xff, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
-                                              0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, 0x36}, 16);
-        peers->enchere_port = 12346;
+        // memcpy(peers->enchere_ip, (uint8_t[]){0xff, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
+        //                                       0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, 0x36}, 16);
+        // peers->enchere_port = 12346;
+        struct in6_addr enchere_addr;
+        if (inet_pton(AF_INET6, ENCHERE_IP, &enchere_addr) != 1) {
+            fprintf(stderr, "Failed to parse ENCHERE_IP\n");
+            exit(EXIT_FAILURE);
+        }
+        memcpy(peers->enchere_ip, &enchere_addr, 16);
+        peers->enchere_port = ENCHERE_PORT;
     }
 
     printf("Network initialized. Self ID: %d\n", peers->self_id);
@@ -253,7 +299,9 @@ int main() {
 
         if (FD_ISSET(udp_sock, &read_fds)) {
             message msg;
-            if (receive_message(udp_sock, &msg, 0) > 0) {
+            struct sockaddr_in6 sender_addr;
+            socklen_t addr_len = sizeof(sender_addr);
+            if (receive_message_udp_and_extract_adr(udp_sock, &msg,&sender_addr, &addr_len, 5) > 0) {
                 if (msg.code == 3) { // JOIN_REQUEST_CODE
                     printf("Received join request from new peer\n");
                     

@@ -1,12 +1,11 @@
 #include "../headers/struct_mess.h" 
 #include "../headers/network.h"
-#include "../headers/peer.h"
+#include "../headers/peers.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
 #include <arpa/inet.h>
-
 
 
 message create_join_request() {
@@ -24,6 +23,66 @@ message create_peer_info_response(uint16_t id,  uint8_t ip[16], uint16_t port) {
     return m;
 }
 
+
+message create_id_confirmation(uint16_t id) {
+    message msg;
+    
+    // Initialize all fields to 0 or empty
+    memset(&msg, 0, sizeof(message));
+    
+    // Set the required fields
+    msg.code = 51;  // Confirmation code for new ID
+    msg.id = id;    // The new ID to assign
+    
+    // All other fields can remain empty/zero as they're not used in this message type
+    msg.lmess = 0;
+    msg.lsig = 0;
+    msg.mess[0] = '\0';
+    msg.sig[0] = '\0';
+    msg.nb = 0;
+    msg.numv = 0;
+    msg.prix = 0;
+    memset(msg.ip, 0, sizeof(msg.ip));
+    msg.port = 0;
+    msg.cle[0] = '\0';
+    
+    return msg;
+}
+message create_peer_connection_request(uint16_t id, uint8_t ip[16], uint16_t port,  char *public_key) {
+    message m = {0};
+    
+    // Set message code (5 for peer connection request)
+    m.code = 5;
+    
+    // Set peer ID (2 bytes)
+    m.id = id;
+    
+    // Set IP address (16 bytes)
+    if (ip) {
+        memcpy(m.ip, ip, 16);
+    } else {
+        memset(m.ip, 0, 16);
+    }
+    
+    // Set port number (2 bytes)
+    m.port = port;
+    
+    // Set public key (113 bytes + null terminator)
+    if (public_key) {
+        // Ensure we don't overflow the cle field (114 bytes total)
+        size_t key_len = strlen(public_key);
+        if (key_len >= sizeof(m.cle)) {
+            key_len = sizeof(m.cle) - 1;
+        }
+        strncpy(m.cle, public_key, key_len);
+        m.cle[key_len] = '\0'; // Ensure null termination
+    } else {
+        m.cle[0] = '\0'; // Empty key if none provided
+    }
+    
+    // Other fields are zero-initialized by the {0} initializer
+    return m;
+}
 
 int struct2buf(message m, char *buf)
 {
@@ -258,3 +317,5 @@ message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port)
 
     return m;
 }
+
+

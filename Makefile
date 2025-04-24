@@ -1,32 +1,33 @@
-# Compiler settings
+# Compiler and flags
 CC = gcc
-CFLAGS = -Wall -Wextra -pedantic -I./src/headers
-LDFLAGS = 
-TARGET = myprogram
+CFLAGS = -Wall -Wextra -g -I./src/headers -I./src/headers/structs
 
 # Source files
-SRC_DIR = src/launch
-SRCS = $(wildcard $(SRC_DIR)/*.c)
-OBJS = $(SRCS:.c=.o)
+SRCDIR = src/launch
+BUILDDIR = build
+SOURCES = $(SRCDIR)/main.c $(SRCDIR)/network.c $(SRCDIR)/peers.c $(SRCDIR)/struct_mess.c
 
-# Header files
-HEADER_DIR = src/headers
+# Object files
+OBJECTS = $(patsubst $(SRCDIR)/%.c, $(BUILDDIR)/%.o, $(SOURCES))
 
-# For debugging (add -g to CFLAGS when running 'make debug')
-DEBUG_CFLAGS = -g
+# Executable name
+TARGET = auctionP2P
 
-.PHONY: all clean debug
-
+# Default rule
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) $(OBJS) -o $(TARGET) $(LDFLAGS)
+# Linking
+$(TARGET): $(OBJECTS)
+	$(CC) $(CFLAGS) -o $@ $^
 
-%.o: %.c
+# Compilation
+$(BUILDDIR)/%.o: $(SRCDIR)/%.c
+	mkdir -p $(BUILDDIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-debug: CFLAGS += $(DEBUG_CFLAGS)
-debug: clean all
-
+# Clean up
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -rf $(BUILDDIR) $(TARGET)
+
+# Rebuild from scratch
+rebuild: clean all

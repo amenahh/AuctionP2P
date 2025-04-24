@@ -1,8 +1,10 @@
 // network.c
 
 #include "../headers/network.h"
-#include "../headers/peer.h"
+#include "../headers/peers.h"
 #include "../headers/struct_mess.h"
+#include "../headers/structs/config.h"
+
 #include <sys/select.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +15,16 @@
 #include <arpa/inet.h>
 #include <net/if.h>
 #include <errno.h>
+
+
+void convert_ip(uint16_t ip16[8], uint8_t ip8[16]) {
+    for (int i = 0; i < 8; i++) {
+        ip8[i * 2] = (ip16[i] >> 8) & 0xFF; // High byte
+        ip8[i * 2 + 1] = ip16[i] & 0xFF;    // Low byte
+    }
+}
+
+
 
 int create_udp_socket( char *mcast_addr, uint16_t port,  char *iface) {
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
@@ -89,6 +101,29 @@ int create_tcp_listener(uint16_t port) {
     return sock;
 }
 
+
+int accept_tcp_connection(int tcp_sock) {
+    struct sockaddr_in6 client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+    
+    // Accept the incoming connection
+    int client_sock = accept(tcp_sock, (struct sockaddr *)&client_addr, &addr_len);
+    if (client_sock < 0) {
+        perror("accept failed");
+        return -1;
+    }
+
+    // Convert client IP to printable string for logging
+    char client_ip[INET6_ADDRSTRLEN];
+    inet_ntop(AF_INET6, &client_addr.sin6_addr, client_ip, INET6_ADDRSTRLEN);
+    
+    printf("Accepted TCP connection from [%s]:%d\n", 
+           client_ip, 
+           ntohs(client_addr.sin6_port));
+
+    return client_sock;
+}
+
 int connect_to_peer( uint8_t ip[16], uint16_t port) {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
@@ -110,16 +145,61 @@ int connect_to_peer( uint8_t ip[16], uint16_t port) {
     return sock;
 }
 
+
+
+
+ssize_t send_message_to_liaison_addr(int udp_sock, message *msg) {
+    // Validate parameters
+    if (udp_sock < 0 || !msg) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    // Convert message to buffer
+    char buffer[1024];
+    int len = struct2buf(*msg, buffer);
+    if (len < 0) {
+        return -1;
+    }
+
+    // Prepare multicast destination address
+    struct sockaddr_in6 mcast_addr = {0};
+    mcast_addr.sin6_family = AF_INET6;
+    mcast_addr.sin6_port = htons(LIAISON_PORT);
+    
+    // Convert multicast IP string to binary format
+    if (inet_pton(AF_INET6, LIAISON_IP, &mcast_addr.sin6_addr) != 1) {
+        perror("inet_pton failed");
+        return -1;
+    }
+
+    // Set the interface index (scope) - important for multicast
+    mcast_addr.sin6_scope_id = if_nametoindex("eth0"); // Or your interface name
+
+    // Send the message to multicast group
+    ssize_t sent = sendto(udp_sock, 
+                         buffer, 
+                         len, 
+                         0, 
+                         (const struct sockaddr *)&mcast_addr, 
+                         sizeof(mcast_addr));
+    
+    if (sent < 0) {
+        perror("sendto failed");
+    }
+
+    return sent;
+}
+
 ssize_t send_message(int sock,  message *msg) {
     char buffer[1024]; // Taille suffisante pour contenir le plus grand message
-    int len = struct_to_buffer(msg, buffer);
+    int len = struct2buf(*msg, buffer);
     if (len < 0) {
         return -1;
     }
     return send(sock, buffer, len, 0);
 }
-
-int receive_message(int sock, message *msg, int timeout_sec) {
+int receive_message_udp_and_extract_adr(int sock, message *msg, struct sockaddr_in6 *src_addr, socklen_t *addrlen, int timeout_sec) {
     fd_set fds;
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
@@ -132,12 +212,34 @@ int receive_message(int sock, message *msg, int timeout_sec) {
     }
 
     char buffer[1024];
+    ssize_t len = recvfrom(sock, buffer, sizeof(buffer), 0,
+                          (struct sockaddr *)src_addr, addrlen);
+    if (len <= 0) {
+        return -1; // Error or connection closed
+    }
+
+    *msg = buf2struct(buffer);
+    return 1;
+}
+
+int receive_message_tcp(int sock, message *msg, int timeout_sec) {
+    fd_set fds;
+    FD_ZERO(&fds);
+    FD_SET(sock, &fds);
+
+    struct timeval tv = {timeout_sec, 0};
+    
+    int ready = select(sock + 1, &fds, NULL, NULL, timeout_sec >= 0 ? &tv : NULL);
+    if (ready <= 0) {
+        return ready; // Timeout or error
+    }
+    char buffer[1024];
     ssize_t len = recv(sock, buffer, sizeof(buffer), 0);
     if (len <= 0) {
         return -1; // Error or connection closed
     }
 
-    *msg = buffer_to_struct(buffer);
+    *msg = buf2struct(buffer);
     return 1;
 }
 
