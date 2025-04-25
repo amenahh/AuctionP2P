@@ -10,7 +10,7 @@
 #include "./structs/message.h"
 
 
-
+void print_peer_list(const PeerList *list);
 void print_peer_info( Peer *peer);
 PeerList *peer_list_create(size_t initial_capacity);
 void peer_list_destroy(PeerList *list);

@@ -59,7 +59,13 @@ int create_udp_socket( char *mcast_addr, uint16_t port,  char *iface) {
 
     // Join multicast group
     struct ipv6_mreq mreq;
-    inet_pton(AF_INET6, mcast_addr, &mreq.ipv6mr_multiaddr);
+    inet_pton(AF_INET6, mcast_addr, &mreq.ipv6mr_multiaddr);    
+    int loopback = 0; // Disable loopback (recevoir les msgs que jai moi meme envoye sur le grp multicast )
+    if (setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, &loopback, sizeof(loopback)) < 0) {
+        perror("setsockopt IPV6_MULTICAST_LOOP failed");
+        close(sock);
+        return -1;
+    }
     mreq.ipv6mr_interface = if_nametoindex(iface);
     
     if (setsockopt(sock, IPPROTO_IPV6, IPV6_ADD_MEMBERSHIP, &mreq, sizeof(mreq)) < 0) {
@@ -282,6 +288,7 @@ int receive_message_udp_and_extract_adr(int sock, message *msg, struct sockaddr_
 }
 
 int receive_message_tcp(int sock, message *msg, int timeout_sec) {
+    printf("Inside the received_message_tcp method\n");
     fd_set fds;
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
@@ -290,15 +297,18 @@ int receive_message_tcp(int sock, message *msg, int timeout_sec) {
     
     int ready = select(sock + 1, &fds, NULL, NULL, timeout_sec >= 0 ? &tv : NULL);
     if (ready <= 0) {
+        printf("We have a timeout or an error\n");
         return ready; // Timeout or error
     }
     char buffer[1024];
     ssize_t len = recv(sock, buffer, sizeof(buffer), 0);
     if (len <= 0) {
+        printf("IT IS -1\n");
         return -1; // Error or connection closed
     }
 
     *msg = buf2struct(buffer);
+    print_message(*msg);
     return 1;
 }
 

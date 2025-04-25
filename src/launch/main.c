@@ -85,14 +85,19 @@ int join_existing_network(PeerList *peers, int udp_sock) {
             if (response.code == 51) { // ID_CHANGED_CODE
                 peers->self_id = response.id;
                 printf("Assigned new ID: %d\n", peers->self_id);
-            }
+            }else {
+                printf("RECEIVED CODE: %d\n", response.code);
 
+            }
+sleep(3);
             /* Je suis cense recevoir un message (code=7)+ infos de tous les pairs*/
             if (receive_message_tcp(tcp_sock, &response, JOIN_TIMEOUT) > 0 && response.code == 7) {
+                printf("RECEIVED CODE 7\n");
                 //TODO A MODIFIER 
                 peer_list_load(peers, &response); 
                 memcpy(peers->enchere_ip, response.ip, 16);
                 peers->enchere_port = response.port;
+                print_peer_list(peers);
             }
 
             close_socket(tcp_sock);
@@ -208,8 +213,8 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers) {
             printf("the size is currently : %ld\n", peers->count);
             // Send peer list back
             response = create_peer_list(peers, peers->enchere_ip, peers->enchere_port);
-            printf("SENDING CODE 7 to the new pair that joined us\n");
             send_message(client_sock, &response);
+            printf("SENT CODE 7 to the new pair that joined us\n");
             break;
         }
         default:
