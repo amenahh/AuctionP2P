@@ -63,6 +63,8 @@ message create_id_confirmation(uint16_t id) {
     
     return msg;
 }
+/**
+Creer un message CODE 5  */
 message create_peer_connection_request(uint16_t id, uint8_t ip[16], uint16_t port,  char *public_key) {
     message m = {0};
     
