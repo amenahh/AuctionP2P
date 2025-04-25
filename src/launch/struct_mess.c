@@ -24,6 +24,21 @@ message create_peer_info_response(uint16_t id,  uint8_t ip[16], uint16_t port) {
 }
 
 
+message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port, char *public_key) {
+    message msg = {0};
+    msg.code = 6; // PEER_INFO_BROADCAST_CODE
+    msg.id = id;
+    memcpy(msg.ip, ip, 16);
+    msg.port = port;
+    
+    if (public_key) {
+        strncpy(msg.cle, public_key, sizeof(msg.cle) - 1);
+        msg.cle[sizeof(msg.cle) - 1] = '\0';
+    }
+    
+    return msg;
+}
+
 message create_id_confirmation(uint16_t id) {
     message msg;
     

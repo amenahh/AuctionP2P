@@ -134,9 +134,9 @@ void print_peer_list(const PeerList *list) {
     }
 
     // Print header with decorative border
-    printf("\n╔════════════════════════════════════════════════╗\n");
-    printf("║                PEER LIST SUMMARY               ║\n");
-    printf("╠════════════════════════════════════════════════╣\n");
+    printf("\n╔═════════════════════════════════════════════════════════╗\n");
+    printf("║                PEER LIST SUMMARY                        ║\n");
+    printf("╠═════════════════════════════════════════════════════════╣\n");
     
     // Print self information
     char self_ip_str[INET6_ADDRSTRLEN];
@@ -150,25 +150,25 @@ void print_peer_list(const PeerList *list) {
     printf("║ Multicast: %-39s:%-5" PRIu16 "║\n", mcast_ip_str, list->enchere_port);
     
     // Print peer count
-    printf("╠════════════════════════════════════════════════╣\n");
-    printf("║ Connected Peers: %-30zu║\n", list->count - 1); // Subtract self
+    printf("╠═════════════════════════════════════════════════════════╣\n");
+    printf("║ Connected Peers: %-30zu         ║\n", list->count - 1); // Subtract self
     
     // Print each peer's information
     if (list->count > 1) {
-        printf("╠════════════════════════════════════════════════╣\n");
-        printf("║ %-4s %-36s %-5s ║\n", "ID", "IPv6 Address", "Port");
-        printf("╠════════════════════════════════════════════════╣\n");
+        printf("╠═════════════════════════════════════════════════════════╣\n");
+        printf("║ %-4s %-36s %-5s       ║\n", "ID", "IPv6 Address", "    Port");
+        printf("╠═════════════════════════════════════════════════════════╣\n");
         
         for (size_t i = 1; i < list->count; i++) {
             char ip_str[INET6_ADDRSTRLEN];
             inet_ntop(AF_INET6, list->peers[i].ip, ip_str, sizeof(ip_str));
-            printf("║ %-4" PRIu16 " %-36s %-5" PRIu16 " ║\n", 
+            printf("║ %-4" PRIu16 " %-36s %-5" PRIu16 "      ║\n", 
                    list->peers[i].id, ip_str, list->peers[i].port);
         }
     }
     
     // Print footer
-    printf("╚════════════════════════════════════════════════╝\n\n");
+    printf("╚═════════════════════════════════════════════════════════╝\n\n");
 }
 
 int peer_list_load(PeerList *list, message *msg) {
@@ -225,6 +225,7 @@ int peer_list_load(PeerList *list, message *msg) {
         peer.port = ntohs(net_port);
         ptr += sizeof(net_port);
         
+        //TODO A MODIFIER 
         // Read Public Key (113 bytes + null terminator)
         // Note: In create_peer_list, we didn't actually include the key
         // If we need to include it, we should uncomment the key handling in create_peer_list

@@ -308,7 +308,7 @@ int receive_message_tcp(int sock, message *msg, int timeout_sec) {
     }
 
     *msg = buf2struct(buffer);
-    print_message(*msg);
+    // print_message(*msg);
     return 1;
 }
 

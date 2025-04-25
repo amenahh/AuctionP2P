@@ -25,7 +25,7 @@ message rejoindre_enchere_mess3(uint16_t id, uint16_t ip[8], uint16_t port);
 /* Fonction de itution du message de l'étape 4 pour rejoindre une enchère. */
 message rejoindre_enchere_mess4(uint16_t id, uint16_t ip[8], uint16_t port);
 
-
+message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port, char *public_key);
 /************
 FCTS A SUPP MAYBE
  */
