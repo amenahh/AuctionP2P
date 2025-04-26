@@ -6,12 +6,10 @@
 
 #include "../utils/struct_mess.h"
 
-// SECTION : Conversion structure -> buffer
 int struct2buf(message *m, char *buf)
 {
     if (buf == NULL)
         return -1;
-
     // Vérifier la taille des champs avant copie
     if (m->lmess > MESS_SIZE || m->lsig > SIG_SIZE || strlen(m->cle) > CLE_SIZE)
     {
@@ -87,7 +85,7 @@ message *buf2struct(char *buffer, int *len)
     {
         return NULL; // Échec de l'allocation
     }
-
+    initialize_message(m);
     *len = 0;
 
     // Code
@@ -185,6 +183,12 @@ message *buf2struct(char *buffer, int *len)
         }
     }
 
+    if (m->lmess > MESS_SIZE || m->lsig > SIG_SIZE || strlen(m->cle) > CLE_SIZE)
+    {
+        free(m);
+        return NULL;
+    }
+
     return m;
 }
 
@@ -195,10 +199,8 @@ int structs2buf(message **msgs, int count, char *buffer)
 
     for (int i = 0; i < count; i++)
     {
-        printf("count : %d, total_size : %d\n", count, total_size);
 
         int msg_size = struct2buf(msgs[i], buffer + total_size);
-        printf("message size : %d\n", msg_size);
         if (msg_size < 0)
         {
             return -1; // Erreur de sérialisation
@@ -221,7 +223,6 @@ int structs2buf(message **msgs, int count, char *buffer)
         }
     }
 
-    printf("total_size : %d\n", total_size);
     return total_size;
 }
 
@@ -260,9 +261,6 @@ message **buf2structs(char *buffer, int *count, int lenbuffer)
             break;
         }
 
-        // Debugging - pour vérifier ce qui est lu
-        printf("Message %d désérialisé: index=%d, taille=%d\n", *count, index, read);
-
         // Avancer l'index et incrémenter le compteur
         index += read;
         (*count)++;
@@ -270,12 +268,12 @@ message **buf2structs(char *buffer, int *count, int lenbuffer)
         // Gérer le cas où il n'y a pas de \r\n entre les messages
         // Si nous sommes à la fin des données ou s'il y a un \r\n, ne rien faire
         // Sinon, chercher si le message suivant commence par un code valide
-        if (index < lenbuffer && !(buffer[index - 2] == '\r' && buffer[index - 1] == '\n'))
-        {
-            // Aucun \r\n détecté alors que nous ne sommes pas à la fin du buffer
-            // Cela peut arriver car structs2buf() supprime \r\n entre les messages
-            printf("Pas de \\r\\n détecté à l'index %d, continuons la lecture\n", index);
-        }
+        // if (index < lenbuffer && !(buffer[index - 2] == '\r' && buffer[index - 1] == '\n'))
+        // {
+        //     // Aucun \r\n détecté alors que nous ne sommes pas à la fin du buffer
+        //     // Cela peut arriver car structs2buf() supprime \r\n entre les messages
+        //     printf("Pas de \\r\\n détecté à l'index %d, continuons la lecture\n", index);
+        // }
     }
 
     // Ajuster la taille finale du tableau
@@ -344,7 +342,7 @@ void print_message(message *msg)
         char mess_display[MESS_SIZE + 1];
         strncpy(mess_display, msg->mess, msg->lmess);
         mess_display[msg->lmess] = '\0';
-        printf("| mess                 | %s |\n", mess_display);
+        printf("| mess                 | %-39.39s |\n", mess_display);
     }
 
     if (msg->lsig != 0)
@@ -353,7 +351,7 @@ void print_message(message *msg)
         char sig_display[SIG_SIZE + 1];
         strncpy(sig_display, msg->sig, msg->lsig);
         sig_display[msg->lsig] = '\0';
-        printf("| sig                  | %s |\n", sig_display);
+        printf("| sig                  | %-39.39s |\n", sig_display);
     }
 
     if (msg->nb != 0)
@@ -397,4 +395,5 @@ void print_message(message *msg)
         printf("| cle                  | %-39.39s |\n", msg->cle);
 
     printf("+----------------------+-----------------------------------------+\n");
+    printf("Taille de la cle : %ld\n", strlen(msg->cle));
 }

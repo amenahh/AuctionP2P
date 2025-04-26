@@ -15,9 +15,18 @@
 
 static message **build_messages(size_t *out_count)
 {
-    static uint8_t ip6[16] = {0xfd, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
-    // message **msgs = processus_consensus_mess4(3, "TT", "SIG");
-    message**msgs = rejoindre_enchere_mess6(1, ip6, 344, NB);
+    static uint8_t ip6[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    char *cle = "L8xZqA7w4BdP1Nf6YeCtV0JMKh3RgU9XiOqEbW5v2mTLsnFdGrAyUkHZCXMp";
+    char *sig = "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm";
+    char *mess = "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm";
+    uint16_t id = 65535;
+    uint16_t port = 65535;
+    uint32_t numv = 4294967295;
+    uint32_t prix = 4294967295;
+    int code = 14;
+    // message **msgs = processus_consensus_mess4(NB, mess, sig);
+    message **msgs = rejoindre_enchere_mess6(id, ip6, port, NB);
+
     if (!msgs)
     {
         perror("rejoindre_enchere_mess4");
@@ -34,6 +43,49 @@ static message **build_messages(size_t *out_count)
         print_message(msgs[i]);
     }
     return msgs;
+}
+
+message *build_message()
+{
+    static uint8_t ip6[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    char *cle = "L8xZqA7w4BdP1Nf6YeCtV0JMKh3RgU9XiOqEbW5v2mTLsnFdGrAyUkHZCXMp";
+    char *sig = "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm";
+    uint16_t id = 65535;
+    uint16_t port = 65535;
+    uint32_t numv = 999;
+    int prix = 52416;
+    int code = 14;
+    // message *m = rejoindre_enchere_mess5(id, ip6, port, cle);
+    // message *m = initier_vente(id, numv, prix);
+    message *m = encherir_vente(id, numv, prix);
+    // message *m = finalisation_mess1(i/d, numv, prix);
+    // message *m = finalisation_mess2(id,numv, prix);
+    // message *m = quitter_enchere(id);
+    // message *m = rejet_enchere(code,id, numv, prix);
+    // message *m = disparition_superviseur(id, numv);
+    // message *m = disparition_pair(id, 3);
+    // encherir_superviseur(m);
+    if (m == NULL)
+    {
+        return NULL;
+    }
+    printf("Message à envoyés : \n");
+    print_message(m);
+
+    return m;
+}
+
+int buffer_messages(message **m, char *buf, int count)
+{
+    int nbuf = structs2buf(m, count, buf);
+    if (nbuf < 0)
+    {
+        fprintf(stderr, "Erreur de sérialisation (%d)\n", nbuf);
+        free_messages(m, count);
+        return -1;
+    }
+
+    return nbuf;
 }
 
 int clientTCP()
@@ -68,23 +120,31 @@ int clientTCP()
 
     printf("Connexion au serveur réussi!\n");
 
-    // Préparation du message :
+    // * Préparation du message :
+    // message *m = build_message();
+    // if (m == NULL)
+    // {
+    //     perror("build_message");
+    //     close(sock);
+    //     return 1;
+    // }
+    // int nbuf = struct2buf(m, buffer);
+    // free_message(m);
+
+    // * Plusieurs messages :
     size_t count;
     message **msgs = build_messages(&count);
     // 4) sérialisation
-    int nbuf = structs2buf(msgs, (int)count, buffer);
-    if (nbuf < 0)
+    int nbuf = buffer_messages(msgs, buffer, count);
+    if (nbuf <= 0)
     {
-        fprintf(stderr, "Erreur de sérialisation (%d)\n", nbuf);
-        free(msgs);
-        close(sock);
+        perror("struct2buf");
         return 1;
     }
+    free_messages(msgs, count);
 
     printf("Buffer à envoyer (longueur %d):\n", nbuf);
-    printf("Derniers octets: %02X %02X\n", (unsigned char)buffer[nbuf - 2], (unsigned char)buffer[nbuf - 1]);
 
-    printf("Le buffer à envoyer : %s\n", buffer);
     while (total < nbuf)
     {
         printf("Message en cours d'acheminement...\n");
@@ -122,7 +182,6 @@ int clientTCP()
 
     printf("Message reçu : %s\n", buffer);
 
-    free_messages(msgs, count);
     close(sock);
     return 0;
 }

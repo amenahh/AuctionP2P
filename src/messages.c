@@ -15,7 +15,7 @@ message *processus_consensus_mess1(uint16_t id, char *mess, char *sig)
     message *m = malloc(sizeof(message));
     if (!m)
         return NULL;
-    if (strlen(mess) >= MESS_SIZE || strlen(sig) >= SIG_SIZE)
+    if (strlen(mess) > MESS_SIZE || strlen(sig) > SIG_SIZE)
     {
         fprintf(stderr, "Taille du message ou de la clé trop grande.\n");
         return NULL;
@@ -41,7 +41,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     if (!msgs)
         return NULL;
 
-    if (strlen(mess) >= MESS_SIZE || strlen(sig) >= SIG_SIZE)
+    if (strlen(mess) > MESS_SIZE || strlen(sig) > SIG_SIZE)
     {
         fprintf(stderr, "Taille du message ou de la signature trop grande.\n");
         return NULL;
@@ -56,7 +56,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     }
     initialize_message(msgs[0]);
     msgs[0]->code = 2;
-    msgs[0]->id = 4; // ID du superviseur (variable globale?)
+    msgs[0]->id = 65535; // ID du superviseur (variable globale?)
     msgs[0]->nb = nb;
     msgs[0]->lmess = strlen(mess);
     msgs[0]->lsig = strlen(sig);
@@ -68,7 +68,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     {
         for (int i = 1; i <= nb; i++)
         {
-            msgs[i] = signature_individuelle(i, "SIG_PAIR");
+            msgs[i] = signature_individuelle(i, "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm");
             if (!msgs[i])
             {
                 free_messages(msgs, i); // Libère les messages déjà alloués
@@ -79,6 +79,8 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     else
     {
         // TODO : à gérer plus tard > de 4 pairs
+        msgs[0]->code = 20; // TODO : doute ici
+        
     }
 
     return msgs;
@@ -91,7 +93,7 @@ message *signature_individuelle(uint16_t id, char *sig)
     if (!m)
         return NULL;
 
-    if (strlen(sig) >= SIG_SIZE)
+    if (strlen(sig) > SIG_SIZE)
     {
         fprintf(stderr, "Taille de la signature trop grande.\n");
         return NULL;
@@ -186,7 +188,7 @@ message *rejoindre_enchere_mess4(uint16_t id, uint8_t ip[16], uint16_t port, cha
 
 message *rejoindre_enchere_mess5(uint16_t id, uint8_t ip[16], uint16_t port, char *cle)
 {
-    if (strlen(cle) >= CLE_SIZE)
+    if (strlen(cle) > CLE_SIZE)
     {
         fprintf(stderr, "Taille de la clé trop grande.\n");
         return NULL;
@@ -226,7 +228,7 @@ message **rejoindre_enchere_mess6(uint16_t id, uint8_t ip[16], uint16_t port, ui
     // Messages des pairs
     for (int i = 1; i <= nb; i++)
     {
-        msgs[i] = suffixe_info(i, (uint8_t[]){0xfa, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01}, 23, "0123456789012345678901234567890123456789012345678");
+        msgs[i] = suffixe_info(i, (uint8_t[]){255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255}, 65535, "L8xZqA7w4BdP1Nf6YeCtV0JMKh3RgU9XiOqEbW5v2mTLsnFdGrAyUkHZCXMp");
         if (!msgs[i])
         {
             free_messages(msgs, i);
@@ -266,7 +268,6 @@ message *encherir_vente(uint16_t id, uint32_t numv, uint32_t prix)
     return m;
 }
 
-// TODO : à tester
 void encherir_superviseur(message *m)
 {
     if (!m)
