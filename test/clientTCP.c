@@ -6,7 +6,7 @@
 #include <string.h>
 #include <arpa/inet.h>
 #include <net/if.h>
-#include "../utils/messages.h"
+#include "../headers/messages.h"
 
 #define ADDR "fe80::7e57:58ff:fe6d:fcbe"
 #define PORT 9999

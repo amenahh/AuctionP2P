@@ -4,7 +4,7 @@
 #include <string.h>
 #include <arpa/inet.h>
 
-#include "../utils/struct_mess.h"
+#include "../headers/struct_mess.h"
 
 message create_join_request() {
     message m = {0};
@@ -143,7 +143,7 @@ int struct2buf(message *m, char *buf)
     if (buf == NULL)
         return -1;
     // Vérifier la taille des champs avant copie
-    if (m->lmess > MESS_SIZE || m->lsig > SIG_SIZE || strlen(m->cle) > CLE_SIZE)
+    if (m->lmess >= MESS_SIZE || m->lsig >= SIG_SIZE || strlen(m->cle) >= CLE_SIZE)
     {
         return -1;
     }
@@ -315,7 +315,7 @@ message *buf2struct(char *buffer, int *len)
         }
     }
 
-    if (m->lmess > MESS_SIZE || m->lsig > SIG_SIZE || strlen(m->cle) > CLE_SIZE)
+    if (m->lmess >= MESS_SIZE || m->lsig >= SIG_SIZE || strlen(m->cle) >= CLE_SIZE)
     {
         free(m);
         return NULL;

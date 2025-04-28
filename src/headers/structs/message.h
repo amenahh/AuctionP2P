@@ -2,9 +2,13 @@
 #define MESSAGE
 #include <stdint.h>
 
-#define MESS_SIZE 1024 // TODO : à redéfinir
-#define SIG_SIZE 113   // TODO : à redéfinir
-#define CLE_SIZE 1024  // TODO : à rédéfinir
+// TODO : revoir toute les taille
+#define MTU 1500 // MTU
+#define MESS_SIZE 255
+#define SIG_SIZE 255 // TODO : à redéfinir
+#define CLE_SIZE 60  // TODO : à rédéfinir
+
+
 typedef struct
 {
     uint8_t code; // code du message
@@ -19,10 +23,11 @@ typedef struct
     uint32_t numv; // numéro de la vente
     uint32_t prix; // prix de la vente
 
-    uint16_t ip[8];     // l'adresse IP (sur 16 octets) (psq on est en IPv6?)
+    uint8_t ip[16];     // l'adresse IP (sur 16 octets) (psq on est en IPv6?)
     uint16_t port;      // numéro de port
     char cle[CLE_SIZE]; // clé
 } message;
+
 
 
 #endif

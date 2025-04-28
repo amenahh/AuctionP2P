@@ -3,7 +3,7 @@
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netdb.h>
-#include "../utils/messages.h"
+#include "../headers/messages.h"
 #include <string.h>
 #include <arpa/inet.h>
 

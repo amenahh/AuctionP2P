@@ -4,7 +4,7 @@
 #include <string.h>
 #include <arpa/inet.h>
 
-#include "../utils/messages.h"
+#include "../headers/messages.h"
 
 // TODO : maybe modifier toute les fonctions pour manipuler des pointeurs plutot que des structures
 

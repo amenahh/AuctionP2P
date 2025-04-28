@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <arpa/inet.h>
-#include "../utils/messages.h"
+#include "../headers/messages.h"
 #include <string.h>
 
 int main(void)
@@ -38,7 +38,8 @@ int main(void)
         printf("----- Apres buffer :----- \n");
         char buffer[1500];
         struct2buf(msgs2[i], buffer);
-        message m = buf2struct(buffer, &r);
+        int len = 0;
+        message *m = buf2struct(buffer, &len);
         print_message(&m);
         printf("---------------------\n");
     }

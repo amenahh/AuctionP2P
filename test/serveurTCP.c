@@ -5,7 +5,7 @@
 #include <netdb.h>
 #include <string.h>
 #include <arpa/inet.h>
-#include "../utils/messages.h"
+#include "../headers/messages.h"
 
 #define PORT 9999
 #define SIZE 1500 // MTU
