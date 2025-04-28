@@ -1,27 +1,47 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <arpa/inet.h>
-#include "../utils/struct_mess.h"
+#include "../utils/messages.h"
+#include <string.h>
 
-int main()
+int main(void)
 {
-    message m = processus_consensus_mess1(123, "Hello", "Signature");
-    char buffer[sizeof(message)];
-    struct2buf(m, buffer);
-    message m2 = buf2struct(buffer);
-    print_message(m2);
-    printf("------------------\n");
-    message m3 = rejoindre_enchere_mess1();
-    char buffer2[sizeof(message)];
-    struct2buf(m3, buffer2);
-    message m4 = buf2struct(buffer2);
-    print_message(m4);
-    printf("------------------\n");
-    message m5 = rejoindre_enchere_mess3(123, (uint16_t[8]){0, 1, 2, 3, 4, 5, 6, 7}, 8080);
-    char buffer3[sizeof(message)];
-    struct2buf(m5, buffer3);
-    message m6 = buf2struct(buffer3);
-    print_message(m6);
-    printf("------------------\n");
+    char bigbuff[1500 * 2];
+    int r;
+    // int total;
+    message *msgs = processus_consensus_mess4(1, "Message", "signature");
+    for (int i = 0; i < 2; i++)
+    {
+        printf("**** Message %d *****\n", i);
+        printf("------ Avant buffer : ------\n");
+        print_message(&msgs[i]);
+        printf("----- Apres buffer :----- \n");
+        char buffer[1500];
+        struct2buf(msgs[i], buffer);
+        message m = buf2struct(buffer, &r);
+        print_message(&m);
+        printf("taille message %d : %d \n", i, r);
+        printf("---------------------\n");
+    }
+    int total = structs2buf(msgs, 2, bigbuff);
+    printf("Taille du buffer avec toute les structures : %d \n", total);
+    printf("------------------------------------------------------------------\n");
+    int count;
+    message *msgs2 = buf2structs(bigbuff, &count, total);
+    printf("Nombre de messages : %d\n ", count);
+
+    for (int i = 0; i < 2; i++)
+    {
+        printf("**** Message %d *****\n", i);
+        printf("------ Avant buffer : ------\n");
+        print_message(&msgs2[i]);
+        printf("----- Apres buffer :----- \n");
+        char buffer[1500];
+        struct2buf(msgs2[i], buffer);
+        message m = buf2struct(buffer, &r);
+        print_message(&m);
+        printf("---------------------\n");
+    }
+
     return 0;
 }
