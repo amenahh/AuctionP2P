@@ -6,13 +6,13 @@
 #include <netinet/in.h>
 #include <time.h>
 
-typedef struct {
+typedef struct
+{
     uint16_t id;
-    uint8_t ip[16];  // IPv6 address
+    uint8_t ip[16]; // IPv6 address
     uint16_t port;
     char public_key[114]; // ED25519 public key
     time_t last_seen;
 } Peer;
-
 
 #endif

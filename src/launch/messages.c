@@ -80,8 +80,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     {
         // TODO : à gérer plus tard > de 4 pairs
         msgs[0]->code = 20; // TODO : doute ici
-        
-    }
+        }
 
     return msgs;
 }
