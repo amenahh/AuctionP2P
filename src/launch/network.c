@@ -6,6 +6,7 @@
 #include "../headers/structs/config.h"
 
 #include <sys/select.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +37,15 @@ int create_udp_socket(char *mcast_addr, uint16_t port, char *iface)
     if (sock < 0)
     {
         perror("socket creation failed");
+        return -1;
+    }
+    int flags = fcntl(sock, F_GETFL, 0);
+    if (flags == -1)
+        flags = 0;
+    if (fcntl(sock, F_SETFL, flags | O_NONBLOCK) < 0)
+    {
+        perror("fcntl O_NONBLOCK failed");
+        close(sock);
         return -1;
     }
 
@@ -89,6 +99,15 @@ int create_tcp_listener(uint16_t port)
     if (sock < 0)
     {
         perror("TCP socket creation failed");
+        return -1;
+    }
+    int flags = fcntl(sock, F_GETFL, 0);
+    if (flags == -1)
+        flags = 0;
+    if (fcntl(sock, F_SETFL, flags | O_NONBLOCK) < 0)
+    {
+        perror("fcntl O_NONBLOCK failed");
+        close(sock);
         return -1;
     }
 
@@ -283,7 +302,7 @@ ssize_t send_message(int sock, message *msg)
     }
     return send(sock, buffer, len, 0);
 }
-int receive_message_udp_and_extract_adr(int sock, message *msg, struct sockaddr_in6 *src_addr, socklen_t *addrlen, int timeout_sec)
+int receive_message_udp_and_extract_adr(int sock, message **msg, struct sockaddr_in6 *src_addr, socklen_t *addrlen, int timeout_sec)
 {
     fd_set fds;
     FD_ZERO(&fds);
@@ -306,13 +325,13 @@ int receive_message_udp_and_extract_adr(int sock, message *msg, struct sockaddr_
     }
 
     int n = 0;
-    msg = buf2struct(buffer, &n);
+    *msg = buf2struct(buffer, &n);
     return 1;
 }
 
-int receive_message_tcp(int sock, message *msg, int timeout_sec)
+int receive_message_tcp(int sock, message **msg, int timeout_sec)
 {
-    printf("Inside the received_message_tcp method\n");
+    // printf("Inside the received_message_tcp method\n");
     fd_set fds;
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
@@ -329,13 +348,14 @@ int receive_message_tcp(int sock, message *msg, int timeout_sec)
     ssize_t len = recv(sock, buffer, sizeof(buffer), 0);
     if (len <= 0)
     {
-        printf("IT IS -1\n");
+        // printf("IT IS -1\n");
+        perror("tcp recv");
         return -1; // Error or connection closed
     }
 
     int n = 0;
-    msg = buf2struct(buffer, &n);
-    // print_message(*msg);
+    *msg = buf2struct(buffer, &n);
+    // print_message(msg);
     return 1;
 }
 

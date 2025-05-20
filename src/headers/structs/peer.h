@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <netinet/in.h>
 #include <time.h>
+#include <stdbool.h>
 
 typedef struct
 {
@@ -13,6 +14,8 @@ typedef struct
     uint16_t port;
     char public_key[114]; // ED25519 public key
     time_t last_seen;
+    int cpt; // Compteur de combien de vente a initier le pair
+    uint32_t vente_supervisee;
 } Peer;
 
 #endif

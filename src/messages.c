@@ -4,9 +4,8 @@
 #include <string.h>
 #include <arpa/inet.h>
 
-#include "../headers/messages.h"
+#include "headers/messages.h"
 
-// TODO : maybe modifier toute les fonctions pour manipuler des pointeurs plutot que des structures
 
 // & processus de consensus
 // Message envoyé par tous les pairs au superviseur
@@ -79,7 +78,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     else
     {
         // TODO : à gérer plus tard > de 4 pairs
-        msgs[0]->code = 20; // TODO : doute ici
+        msgs[0]->code = 20;
         }
 
     return msgs;

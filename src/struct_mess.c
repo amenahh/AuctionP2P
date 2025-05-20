@@ -4,7 +4,7 @@
 #include <string.h>
 #include <arpa/inet.h>
 
-#include "../headers/struct_mess.h"
+#include "headers/struct_mess.h"
 
 message create_join_request()
 {
@@ -396,7 +396,6 @@ void initialize_message(message *m)
 {
     if (!m)
         return;
-
     m->code = 0;
     m->id = 0;
     m->lmess = 0;

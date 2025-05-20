@@ -4,3 +4,4 @@ struct_mess.dSYM/*
 *.dSYM
 sync.sh
 auction.dSYM/*
+.DS_Store
