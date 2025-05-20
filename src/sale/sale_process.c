@@ -51,8 +51,8 @@ int inputUser(int stdin_fd, sale *sales_list, int *cmpt_sale, int *vente, int ud
             printf("Entrez un prix de base :\n");
             int prix;
             scanf("%u", &prix);
-            demarrer_vente(sales_list, cmpt_sale, vente, udp_sock, peers, last_enchere, prix);
-            printf("%s[Vente lancée]%s Vente #%u initialisée avec succès !\n", COLOR_GREEN, COLOR_RESET, sales_list[(*cmpt_sale) - 1].num_vente);
+            sale_start(udp_sock, peers, sales_list, cmpt_sale, prix, vente, last_enchere);
+                printf("%s[Vente lancée]%s Vente #%u initialisée avec succès !\n", COLOR_GREEN, COLOR_RESET, sales_list[(*cmpt_sale) - 1].num_vente);
         }
         else if (strcmp(buf, "encherir") == 0)
         {
@@ -90,7 +90,7 @@ void prix_numvente(uint32_t info[2])
     scanf("%u", &info[1]);
 }
 
-int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int prixb)
+int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int prixb, int *vente, time_t *last_enchere)
 {
     Peer *super = peer_list_find(list, list->self_id);
     super->cpt += 1; // Incrémente le compteur à chaque vente
@@ -106,6 +106,8 @@ int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int
 
     int s = send_message_to_liaison_addr(udpsock, m);
 
+    *vente = 2;
+    *last_enchere = time(NULL);
     free_message(m);
     return s;
 }
@@ -132,15 +134,6 @@ message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_li
         return NULL;
     }
     return m;
-}
-
-void demarrer_vente(sale *sales_list, int *cmpt_sale, int *vente, int udp_sock, PeerList *peers, time_t *last_enchere, int prix)
-{
-    sale_start(udp_sock, peers, sales_list, cmpt_sale, prix);
-    *vente = 2;
-    *last_enchere = time(NULL);
-    // ** DEBUG
-    // printf("DEBUG: Vente créée num_vente = %u\n", sale->num_vente);
 }
 
 int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int *last_bidder, int cmpt_sale)
@@ -190,44 +183,6 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
     return 0;
 }
 
-void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int last_bidder, int cmpt_sale)
-{
-    int i = 0;
-
-    if (msg_copy != NULL)
-        i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
-
-    printf("I : %d\n", i);
-    if (i < 0 || !sale_is_active(sales_list[i]))
-    {
-        printf("%s[ERREUR]%s Vente non trouvée ou déjà clôturer, impossible de clôturer.\n", COLOR_RED, COLOR_RESET);
-        return;
-    }
-    //^ message code 12 pour annnoncer la fermeture de la vente
-    uint16_t id;
-    if (last_bidder != -1)
-        id = sales_list[i].encherisseur_en_tete;
-    else
-        id = sales_list[i].superviseur_id;
-    message *m = finalisation_mess2(id, sales_list[i].num_vente, sales_list[i].prix_courant);
-    printf("%s[ALERTE]%s Aucune enchère reçue depuis 60 secondes. Décompte...\n", COLOR_MAGENTA, COLOR_RESET);
-    for (int i = 3; i > 0; i--)
-    {
-        printf("%d...\n", i);
-        sleep(1);
-    }
-    int s = send_message_to_liaison_addr(udp_sock, m);
-    if (s < 0)
-        return;
-
-    sale_close(&sales_list[i]);
-    printf("%s[INFO]%s Fin de la vente #%u, dernier prix : %u par %u.\n", COLOR_CYAN, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, id);
-    printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
-
-    // PROCESSUS DE CONSENSUS
-}
-
-// ^ code 11 = id superviseur, numv, dernier prix
 int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t *last_enchere, int cmpt_sale)
 {
     int i = 0;
@@ -251,4 +206,40 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
     printf("%s[ALERTE]%s 30 seconde sont passées sans nouvelles enchères sur la vente #%u.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
 
     return 0;
+}
+
+void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int last_bidder, int cmpt_sale)
+{
+    int i = 0;
+
+    if (msg_copy != NULL)
+        i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
+
+    printf("I : %d\n", i);
+    if (i < 0 || !sale_is_active(sales_list[i]))
+    {
+        printf("%s[ERREUR]%s Vente non trouvée ou déjà clôturer, impossible de clôturer.\n", COLOR_RED, COLOR_RESET);
+        return;
+    }
+    uint16_t id;
+    if (last_bidder != -1)
+        id = sales_list[i].encherisseur_en_tete;
+    else
+        id = sales_list[i].superviseur_id;
+    message *m = finalisation_mess2(id, sales_list[i].num_vente, sales_list[i].prix_courant);
+    printf("%s[ALERTE]%s Aucune enchère reçue depuis 60 secondes. Décompte...\n", COLOR_MAGENTA, COLOR_RESET);
+    for (int i = 3; i > 0; i--)
+    {
+        printf("%d...\n", i);
+        sleep(1);
+    }
+    int s = send_message_to_liaison_addr(udp_sock, m);
+    if (s < 0)
+        return;
+
+    sale_close(&sales_list[i]);
+    printf("%s[INFO]%s Fin de la vente #%u, dernier prix : %u par %u.\n", COLOR_CYAN, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, id);
+    printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
+
+    // PROCESSUS DE CONSENSUS
 }
