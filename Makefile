@@ -1,33 +1,37 @@
-# Compiler and flags
 CC = gcc
 CFLAGS = -Wall -Wextra -g -I./src/headers -I./src/headers/structs
 
-# Source files
-SRCDIR = src/launch
+SRCDIR = src
+LAUNCHDIR = $(SRCDIR)/launch
+MESSDIR = $(SRCDIR)/messages
+CONSENSUSDIR = $(SRCDIR)/consensus
 BUILDDIR = build
-SOURCES = $(SRCDIR)/main.c $(SRCDIR)/network.c $(SRCDIR)/peers.c $(SRCDIR)/struct_mess.c
 
-# Object files
-OBJECTS = $(patsubst $(SRCDIR)/%.c, $(BUILDDIR)/%.o, $(SOURCES))
+SOURCES = \
+    $(LAUNCHDIR)/network.c \
+    $(LAUNCHDIR)/peers.c \
+    $(LAUNCHDIR)/join_enchere.c \
+    $(MESSDIR)/struct_mess.c \
+    $(MESSDIR)/messages.c \
+    $(SRCDIR)/main.c \
+    $(CONSENSUSDIR)/consensus.c \
 
-# Executable name
+OBJECTS = $(patsubst $(SRCDIR)/%.c,$(BUILDDIR)/%.o,$(SOURCES))
+
 TARGET = auctionP2P
 
-# Default rule
 all: $(TARGET)
 
-# Linking
 $(TARGET): $(OBJECTS)
-	$(CC) $(CFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) -o $@ $(OBJECTS)
 
-# Compilation
 $(BUILDDIR)/%.o: $(SRCDIR)/%.c
-	mkdir -p $(BUILDDIR)
+	mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Clean up
 clean:
 	rm -rf $(BUILDDIR) $(TARGET)
 
-# Rebuild from scratch
 rebuild: clean all
+
+.PHONY: all clean rebuild

@@ -192,22 +192,23 @@ int connect_to_peer(uint8_t ip[16], uint16_t port)
     return sock;
 }
 
-ssize_t send_message_to_liaison_addr(int udp_sock, message *msg)
+// ssize_t send_message_to_liaison_addr(int udp_sock, message *msg)
+ssize_t send_message_to_liaison_addr(int udp_sock,char *buffer,int len)
 {
     // Validate parameters
-    if (udp_sock < 0 || !msg)
+    if (udp_sock < 0 || !buffer)
     {
         errno = EINVAL;
         return -1;
     }
 
-    // Convert message to buffer
-    char buffer[1024];
-    int len = struct2buf(msg, buffer);
-    if (len < 0)
-    {
-        return -1;
-    }
+    // // Convert message to buffer
+    // char buffer[1024];
+    // int len = struct2buf(msg, buffer);
+    // if (len < 0)
+    // {
+    //     return -1;
+    // }
 
     // Prepare multicast destination address
     struct sockaddr_in6 mcast_addr = {0};
