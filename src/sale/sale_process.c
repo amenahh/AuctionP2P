@@ -221,5 +221,5 @@ void terminer_enchere(message *msg_copy, sale **sales_list, int last_bidder, int
             printf("%sAucun gagnant, aucune enchère reçue.%s\n", COLOR_YELLOW, COLOR_RESET);
     }
     *vente = -1;
-    // Ici, tu peux aussi envoyer un message réseau pour annoncer la clôture
+    
 }
