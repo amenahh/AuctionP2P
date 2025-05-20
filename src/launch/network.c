@@ -156,8 +156,8 @@ void print_ipv6_address(uint8_t ip[16])
         return;
     }
 
-    // Print the IPv6 address
-    printf("IPv6 Address: %s\n", ip_str);
+    // ** DEBUG Print the IPv6 address
+    // printf("IPv6 Address: %s\n", ip_str);
 }
 
 int accept_tcp_connection(int tcp_sock)
@@ -177,9 +177,10 @@ int accept_tcp_connection(int tcp_sock)
     char client_ip[INET6_ADDRSTRLEN];
     inet_ntop(AF_INET6, &client_addr.sin6_addr, client_ip, INET6_ADDRSTRLEN);
 
-    printf("Accepted TCP connection from [%s]:%d\n",
-           client_ip,
-           ntohs(client_addr.sin6_port));
+    // ** DEBUG 
+    // printf("Accepted TCP connection from [%s]:%d\n",
+    //        client_ip,
+    //        ntohs(client_addr.sin6_port));
 
     return client_sock;
 }

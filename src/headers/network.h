@@ -10,11 +10,6 @@ int create_tcp_listener(uint16_t port);
 int accept_tcp_connection(int listen_sock);
 int connect_to_peer(uint8_t ip[16], uint16_t port);
 ssize_t send_message(int sock, message *msg);
-<<<<<<< HEAD
-int receive_message_tcp(int sock, message *msg, int timeout_sec);
-// ssize_t send_message_to_liaison_addr(int udp_sock, message *msg);
-ssize_t send_message_to_liaison_addr(int udp,char *message,int len);
-=======
 int receive_message_tcp(int sock, message **msg, int timeout_sec);
 ssize_t send_message_to_liaison_addr(int udp_sock, message *msg);
 >>>>>>> deroulement-vente

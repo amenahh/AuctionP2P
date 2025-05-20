@@ -24,37 +24,16 @@ void sale_close(sale *v)
     v->active = 0;
 }
 
-int sale_is_active(sale *v)
+int sale_is_active(sale v)
 {
-    return v->active;
+    return v.active;
 }
 
-int add_sale(sale *s, sale **ss)
+int find_sale(uint32_t numv, sale *ss, int cmpt_sale)
 {
-    if (!s || !ss)
-        return -1;
-    if (find_sale(s->num_vente, ss) != -1)
-        return -1; // déjà présent
-
-    // Cherche la première case libre
-    int i = 0;
-    while (ss[i] != NULL)
-        i++;
-    ss[i] = malloc(sizeof(sale));
-    if (!ss[i])
-        return -1;
-    memcpy(ss[i], s, sizeof(sale));
-    ss[i + 1] = NULL; // Marque la fin
-    return 0;
-}
-
-int find_sale(uint32_t numv, sale **ss)
-{
-    if (!ss)
-        return -1;
-    for (int i = 0; ss[i] != NULL; i++)
+    for (int i = 0; i < cmpt_sale; i++)
     {
-        if (ss[i]->num_vente == numv)
+        if (ss[i].num_vente == numv && ss[i].active)
             return i;
     }
     return -1;

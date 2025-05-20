@@ -396,7 +396,6 @@ void initialize_message(message *m)
 {
     if (!m)
         return;
-
     m->code = 0;
     m->id = 0;
     m->lmess = 0;

@@ -12,11 +12,10 @@ void sale_update(sale *v, uint32_t nouveau_prix, uint16_t nouvel_encherisseur);
 
 // Termine la sale
 void sale_close(sale *v);
-int add_sale(sale *s, sale **ss);
-int find_sale(uint32_t numv, sale **ss);
+int find_sale(uint32_t numv, sale *ss, int cmpt_sale);
 
 // Vérifie si la sale est active
-int sale_is_active(sale *v);
+int sale_is_active(sale v);
 
 // Affiche les infos d'une sale (pour debug)
 void sale_print(sale *v);

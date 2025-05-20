@@ -8,5 +8,5 @@ extern const char *COLOR_RESET;
 extern const char *COLOR_YELLOW;
 extern const char *COLOR_MAGENTA;
 extern const char *COLOR_CYAN;
-
+extern const char *COLOR_PINK;
 #endif

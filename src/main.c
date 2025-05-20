@@ -1,10 +1,3 @@
-<<<<<<< HEAD
-#include "../headers/peers.h"
-#include "../headers/structs/config.h"
-
-#include "../headers/network.h"
-#include "../headers/struct_mess.h"
-=======
 #include "headers/peers.h"
 #include "headers/structs/config.h"
 
@@ -12,7 +5,6 @@
 #include "headers/struct_mess.h"
 #include "headers/sale_process.h"
 #include "headers/udp_message_recv.h"
->>>>>>> deroulement-vente
 #include <sys/select.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,39 +17,6 @@
 #include <netinet/in.h>
 #include <string.h>
 #include <time.h>
-<<<<<<< HEAD
-#include <../headers/join_enchere.h>
-/*Handles incoming udp */
-void handle_udp_message(int udp_sock, PeerList *peers)
-{
-    message msg;
-    struct sockaddr_in6 sender_addr;
-    socklen_t addr_len = sizeof(sender_addr);
-
-    if (receive_message_udp_and_extract_adr(udp_sock, &msg, &sender_addr, &addr_len, 5) > 0)
-    {
-        if (msg.code == 3)
-        { // JOIN_REQUEST_CODE
-            printf("Received join request from new peer\n");
-
-            message response = create_peer_info_response(
-                peers->self_id,
-                peers->peers[0].ip,
-                peers->peers[0].port);
-
-            if (send_message_udp_unicast(udp_sock, &response, &sender_addr) != 0)
-            {
-                fprintf(stderr, "Failed to send UDP response\n");
-            }
-        }
-    }
-}
-
-void main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
-{
-    fd_set read_fds;
-    int max_fd = (udp_sock > tcp_sock ? udp_sock : tcp_sock) + 1;
-=======
 #include <fcntl.h>
 #include "headers/messages.h"
 #include "headers/join_enchere.h"
@@ -66,15 +25,15 @@ void main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 #include <stdlib.h>
 #include "headers/utils.h"
 
+#define MAX_SALES 100
+
 int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 {
     fd_set read_fds;
     fd_set write_fds;
     int stdin_fd = STDIN_FILENO;
     int max_fd = (udp_sock > tcp_sock ? udp_sock : tcp_sock) + 1;
-    sale **sales_list = malloc(100 * sizeof(sale *));
-    for (int i = 0; i < 100; i++)
-        sales_list[i] = NULL;
+    sale sales_list[MAX_SALES] = {0};
     int cmpt_sale = 0;
     int vente = -1;
     message *msg = NULL;
@@ -82,17 +41,10 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
     int last_bidder = -1;
     Peer *me = peer_list_find(peers, peers->self_id);
     message *msg_copy = NULL;
->>>>>>> deroulement-vente
 
     while (1)
     {
         FD_ZERO(&read_fds);
-<<<<<<< HEAD
-        FD_SET(udp_sock, &read_fds);
-        FD_SET(tcp_sock, &read_fds);
-
-        int ready = select(max_fd, &read_fds, NULL, NULL, NULL);
-=======
         FD_ZERO(&write_fds);
         FD_SET(udp_sock, &read_fds);
         FD_SET(tcp_sock, &read_fds);
@@ -100,29 +52,16 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
         FD_SET(udp_sock, &write_fds);
 
         int ready = select(max_fd, &read_fds, &write_fds, NULL, NULL);
->>>>>>> deroulement-vente
         if (ready < 0)
         {
             perror("select failed");
             break;
         }
         /*Gere tous les msgs udp entrants (multicast et autres )*/
-<<<<<<< HEAD
-        if (FD_ISSET(udp_sock, &read_fds))
-        {
-            handle_udp_message(udp_sock, peers);
-        }
-        /*Gere toutes les connexions tcp entrants */
-
-=======
->>>>>>> deroulement-vente
         if (FD_ISSET(tcp_sock, &read_fds))
         {
             handle_incoming_tcp(tcp_sock, peers);
         }
-<<<<<<< HEAD
-    }
-=======
 
         if (FD_ISSET(stdin_fd, &read_fds))
         {
@@ -147,31 +86,31 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
         if (FD_ISSET(udp_sock, &write_fds))
         {
             // & vente = 2 ca veut dire qu'une vente est en cours et j'en suis le proprio
+            // & vente = 3 on a envoyé un 1er message apres 30 seconde et on attends de recevoir un autre offre
 
-            if (vente == 2 && time(NULL) - last_enchere >= 45)
+            if (vente == 2 && time(NULL) - last_enchere >= 30)
             {
-                terminer_enchere(msg_copy, sales_list, last_bidder, &vente);
+                alerte_fin_enchere(msg_copy, sales_list, udp_sock, &last_enchere,cmpt_sale);
+                vente = 3;
+                continue;
+            }
+
+            if (vente == 3 && time(NULL) - last_enchere >= 30)
+            {
+                finalisation_enchere(msg_copy, sales_list, udp_sock, last_bidder,cmpt_sale);
+                vente = -1;
                 continue;
             }
 
             if (vente == 2 && msg_copy != NULL)
             {
-                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, &last_bidder) < 0)
+                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, &last_bidder,cmpt_sale) < 0)
                     break;
                 else
                     continue;
             }
         }
     }
-    // FREE
-    for (int i = 0; i < 100; i++)
-    {
-        if (sales_list[i] != NULL)
-        {
-            free(sales_list[i]);
-        }
-    }
-    free(sales_list);
 
     if (msg != NULL)
     {
@@ -183,7 +122,6 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
     }
 
     return 0;
->>>>>>> deroulement-vente
 }
 
 /***************************************************************************************************
@@ -196,11 +134,7 @@ int main()
     PeerList *peers = peer_list_create(10);
     if (!peers)
     {
-<<<<<<< HEAD
-        fprintf(stderr, "Failed to create peer list\n");
-=======
         fprintf(stderr, "%s[FAIL]%s Failed to create peer list\n", COLOR_RED, COLOR_RESET);
->>>>>>> deroulement-vente
         return EXIT_FAILURE;
     }
 
@@ -214,10 +148,6 @@ int main()
     }
 
     print_peer_info(&peers->peers[0]);
-<<<<<<< HEAD
-    // TODO A MODIFIER PSK IL FAUT TROIS SOCKETS UDP
-=======
->>>>>>> deroulement-vente
     /*On creer les sockets udp (ecoute multicast et en general) et tcp (pour ecoute des connexions entrantes)*/
     int udp_sock, tcp_sock;
     if (initialize_sockets(&udp_sock, &tcp_sock) < 0)
@@ -229,20 +159,11 @@ int main()
     /*On tente de rejoindre un reseau --> sil yen a pas -1 */
     if (join_existing_network(peers, udp_sock) < 0)
     {
-<<<<<<< HEAD
-        printf("No existing network found. Creating new network.\n");
-        initialize_multicast_info(peers);
-    }
-
-    printf("Network initialized. Self ID: %d\n", peers->self_id);
-
-=======
         printf("%s[FAIL]%s No existing network found. Creating new network.\n", COLOR_RED, COLOR_RESET);
         initialize_multicast_info(peers);
-        printf("%s[INFO]%s Network initialized. Self ID: %d\n", COLOR_CYAN, COLOR_RESET,peers->self_id);
+        printf("%s[INFO]%s Network initialized. Self ID: %d\n", COLOR_CYAN, COLOR_RESET, peers->self_id);
     }
 
->>>>>>> deroulement-vente
     main_event_loop(udp_sock, tcp_sock, peers);
 
     close_socket(udp_sock);

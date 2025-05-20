@@ -4,12 +4,17 @@
 #include "../headers/network.h"
 #include "../headers/struct_mess.h"
 <<<<<<< HEAD
+<<<<<<< HEAD
 // #include "../headers/sale_process.h"
 // #include "../headers/udp_message_recv.h"
 =======
 #include "../headers/sale_process.h"
 #include "../headers/udp_message_recv.h"
 >>>>>>> deroulement-vente
+=======
+#include "../headers/sale_process.h"
+#include "../headers/udp_message_recv.h"
+>>>>>>> finalisation-vente
 #include <sys/select.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,8 +65,6 @@ Creer une connexion TCP avec un pair et lui envoie le CODE 5 puis recoit un CODE
 */
 int connect_and_handshake(PeerList *peers, message *response)
 {
-    // uint8_t ip_converted[16];
-    // convert_ip(response->ip, ip_converted);
 
     int tcp_sock = connect_to_peer(response->ip, response->port);
     if (tcp_sock < 0)
@@ -112,7 +115,12 @@ void handle_peer_list_sync(int tcp_sock, PeerList *peers)
     message *msg;
     if (receive_message_tcp(tcp_sock, &msg, JOIN_TIMEOUT) > 0 && msg->code == 7)
     {
+<<<<<<< HEAD
         printf("RECEIVED CODE 7\n");
+=======
+        // ** DEBUG
+        // printf("RECEIVED CODE 7\n");
+>>>>>>> finalisation-vente
         peer_list_load(peers, msg);
         memcpy(peers->enchere_ip, msg->ip, 16);
         peers->enchere_port = msg->port;
@@ -295,14 +303,13 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers)
         else
         {
             response.code = 50; // ID_ACCEPTED_CODE
-            printf("SENDING CODE 50\n");
+            // ** DEBUG
+            // printf("SENDING CODE 50\n");
             send_message(client_sock, &response);
         }
 
         /* CODE 6 : On envoie a tous les pairs TCP les identifiants du nouvel arrive ( ID | IP | PORT | CLE)*/
 
-        // uint8_t ip_converted[16];
-        // convert_ip(request.ip, ip_converted);
         message peer_info_msg = create_peer_info_broadcast(
             request->id,
             request->ip,
@@ -337,7 +344,8 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers)
         response = create_peer_list(peers, peers->enchere_ip, peers->enchere_port);
         send_message(client_sock, &response);
         print_peer_list(peers);
-        printf("SENT CODE 7 to the new pair that joined us\n");
+        // ** DEBUG
+        // printf("SENT CODE 7 to the new pair that joined us\n");
         break;
     }
     case 6:
