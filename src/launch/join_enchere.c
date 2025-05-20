@@ -3,8 +3,13 @@
 
 #include "../headers/network.h"
 #include "../headers/struct_mess.h"
+<<<<<<< HEAD
 // #include "../headers/sale_process.h"
 // #include "../headers/udp_message_recv.h"
+=======
+#include "../headers/sale_process.h"
+#include "../headers/udp_message_recv.h"
+>>>>>>> deroulement-vente
 #include <sys/select.h>
 #include <stdio.h>
 #include <stdlib.h>

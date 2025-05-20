@@ -2,8 +2,7 @@
 #define MESSAGE
 #include <stdint.h>
 
-// TODO : revoir toute les taille
-#define MTU 1500 // MTU
+#define MTU 1200 // < MTU
 #define MESS_SIZE 255
 #define SIG_SIZE 255 // TODO : à redéfinir
 #define CLE_SIZE 60  // TODO : à rédéfinir
