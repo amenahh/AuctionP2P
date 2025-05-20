@@ -25,15 +25,15 @@
 #include <stdlib.h>
 #include "headers/utils.h"
 
+#define MAX_SALES 100
+
 int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 {
     fd_set read_fds;
     fd_set write_fds;
     int stdin_fd = STDIN_FILENO;
     int max_fd = (udp_sock > tcp_sock ? udp_sock : tcp_sock) + 1;
-    sale **sales_list = malloc(100 * sizeof(sale *));
-    for (int i = 0; i < 100; i++)
-        sales_list[i] = NULL;
+    sale sales_list[MAX_SALES] = {0};
     int cmpt_sale = 0;
     int vente = -1;
     message *msg = NULL;
@@ -86,31 +86,31 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
         if (FD_ISSET(udp_sock, &write_fds))
         {
             // & vente = 2 ca veut dire qu'une vente est en cours et j'en suis le proprio
+            // & vente = 3 on a envoyé un 1er message apres 30 seconde et on attends de recevoir un autre offre
 
-            if (vente == 2 && time(NULL) - last_enchere >= 45)
+            if (vente == 2 && time(NULL) - last_enchere >= 30)
             {
-                terminer_enchere(msg_copy, sales_list, last_bidder, &vente);
+                alerte_fin_enchere(msg_copy, sales_list, udp_sock, &last_enchere,cmpt_sale);
+                vente = 3;
+                continue;
+            }
+
+            if (vente == 3 && time(NULL) - last_enchere >= 30)
+            {
+                finalisation_enchere(msg_copy, sales_list, udp_sock, last_bidder,cmpt_sale);
+                vente = -1;
                 continue;
             }
 
             if (vente == 2 && msg_copy != NULL)
             {
-                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, &last_bidder) < 0)
+                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, &last_bidder,cmpt_sale) < 0)
                     break;
                 else
                     continue;
             }
         }
     }
-    // FREE
-    for (int i = 0; i < 100; i++)
-    {
-        if (sales_list[i] != NULL)
-        {
-            free(sales_list[i]);
-        }
-    }
-    free(sales_list);
 
     if (msg != NULL)
     {
@@ -161,7 +161,7 @@ int main()
     {
         printf("%s[FAIL]%s No existing network found. Creating new network.\n", COLOR_RED, COLOR_RESET);
         initialize_multicast_info(peers);
-        printf("%s[INFO]%s Network initialized. Self ID: %d\n", COLOR_CYAN, COLOR_RESET,peers->self_id);
+        printf("%s[INFO]%s Network initialized. Self ID: %d\n", COLOR_CYAN, COLOR_RESET, peers->self_id);
     }
 
     main_event_loop(udp_sock, tcp_sock, peers);

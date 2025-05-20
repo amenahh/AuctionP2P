@@ -195,8 +195,8 @@ void encherir_superviseur(message *m);
  * @note multidiffusion
  *
  * @param id identifiant du superviseur de la vente
- * @param numv numéro de la dernier vente
- * @param prix prix de la derniere vente
+ * @param numv numéro de la vente
+ * @param prix dernier prix de la vente
  *
  * @warning  malloc effectué ici donc faut free.
  * @return la structure formant le message à envoyé

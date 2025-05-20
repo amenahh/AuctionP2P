@@ -4,6 +4,7 @@ CFLAGS = -Wall -Wextra -g -I./src/headers -I./src/headers/structs
 SRCDIR = src
 LAUNCHDIR = $(SRCDIR)/launch
 SALEDIR = $(SRCDIR)/sale
+MESSDIR = $(SRCDIR)/messages
 BUILDDIR = build
 
 SOURCES = \
@@ -12,8 +13,8 @@ SOURCES = \
 	$(LAUNCHDIR)/join_enchere.c \
 	$(SALEDIR)/sale_process.c \
 	$(SALEDIR)/sales.c \
-	$(SRCDIR)/struct_mess.c \
-	$(SRCDIR)/messages.c \
+	$(MESSDIR)/struct_mess.c \
+	$(MESSDIR)/messages.c \
 	$(SRCDIR)/udp_message_recv.c \
 	$(SRCDIR)/main.c \
 	$(SRCDIR)/utils.c
@@ -27,7 +28,12 @@ all: $(TARGET)
 $(TARGET): $(OBJECTS)
 	$(CC) $(CFLAGS) -o $@ $(addprefix $(BUILDDIR)/,$(notdir $(OBJECTS)))
 
+
 $(BUILDDIR)/%.o: $(LAUNCHDIR)/%.c
+	mkdir -p $(BUILDDIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILDDIR)/%.o: $(MESSDIR)/%.c
 	mkdir -p $(BUILDDIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
