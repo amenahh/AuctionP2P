@@ -32,7 +32,7 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
         return -1;
     }
     ssize_t s = send_message_to_liaison_addr(udp_sock,buffer,len);
-    int cmp_rep = 0;
+    int cmp_rep = 1;
     message *recu;
     // struct sockaddr_in6 adr_peer_p;
     // socklen_t size_adr_peer_p;
