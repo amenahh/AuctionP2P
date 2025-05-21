@@ -19,7 +19,7 @@
 #include <time.h>
 #include <fcntl.h>
 #include "headers/messages.h"
-#include "headers/join_enchere.h"
+#include "headers/join.h"
 #include "headers/sales.h"
 #include <string.h>
 #include <stdlib.h>

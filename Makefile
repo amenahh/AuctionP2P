@@ -10,7 +10,7 @@ BUILDDIR = build
 SOURCES = \
 	$(LAUNCHDIR)/network.c \
 	$(LAUNCHDIR)/peers.c \
-	$(LAUNCHDIR)/join_enchere.c \
+	$(LAUNCHDIR)/join.c \
 	$(SALEDIR)/sale_process.c \
 	$(SALEDIR)/sales.c \
 	$(MESSDIR)/struct_mess.c \

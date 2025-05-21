@@ -1,5 +1,5 @@
-#ifndef JOIN_ENCHERE_H
-#define JOIN_ENCHERE_H
+#ifndef JOIN_H
+#define JOIN_H
 
 #include "peers.h"
 #include "message.h"
@@ -41,4 +41,4 @@ int initialize_sockets(int *udp_sock, int *tcp_sock);
 // Initialise les infos multicast pour la vente
 void initialize_multicast_info(PeerList *peers);
 
-#endif // JOIN_ENCHERE_H
+#endif // JOIN_H
