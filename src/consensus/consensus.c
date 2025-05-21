@@ -23,6 +23,7 @@ bool pas_encore_rep(int *tab,int id,ssize_t size){
 // m_pair_q = message à valider
 //? besoin de Peer P
 int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
+    printf("Je suis dans le consensus et y'a %d pairs \n",total_Peer);
     // Convert message to buffer
     char buffer[1024];
     int len = struct2buf(m_pair_Q, buffer);
@@ -74,6 +75,7 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
     if (s < 0){
         return -1;
     }
+    printf("Je suis à la fin du consensus tout s'est passé je crois\n");
     return 0;
 }
 

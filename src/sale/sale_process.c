@@ -259,20 +259,21 @@ void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int
         printf("%d...\n", i);
         sleep(1);
     }
-    // char buffer[1024];
-    // int len = struct2buf(m, buffer);
-    // if (len < 0)
-    // {
-    //     return;
-    // }
-    // int s = send_message_to_liaison_addr(udp_sock,buffer,len);
-    // if (s < 0)
-    //     return;
+    char buffer[1024];
+    int len = struct2buf(m, buffer);
+    if (len < 0)
+    {
+        return;
+    }
+    int s = send_message_to_liaison_addr(udp_sock,buffer,len);
+    if (s < 0)
+        return;
 
     sale_close(&sales_list[i]);
     printf("%s[INFO]%s Fin de la vente #%u, dernier prix : %u par %u.\n", COLOR_CYAN, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, id);
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
 
     // PROCESSUS DE CONSENSUS
+    printf("Je vais appeler le consensus\n");
     int c= consensus(udp_sock,m,nombre_peer);
 }
