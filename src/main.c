@@ -27,6 +27,7 @@
 
 #define MAX_SALES 100
 
+
 int inputUser(int stdin_fd)
 {
     char buf[256];

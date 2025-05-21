@@ -23,7 +23,7 @@ message create_peer_info_response(uint16_t id, uint8_t ip[16], uint16_t port)
     return m;
 }
 
-message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port, char *public_key)
+message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port)
 {
     message msg = {0};
     msg.code = 6; // PEER_INFO_BROADCAST_CODE
@@ -31,11 +31,10 @@ message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port, c
     memcpy(msg.ip, ip, 16);
     msg.port = port;
 
-    if (public_key)
-    {
-        strncpy(msg.cle, public_key, sizeof(msg.cle) - 1);
-        msg.cle[sizeof(msg.cle) - 1] = '\0';
-    }
+    // if (public_key) {
+    //     strncpy(msg.cle, public_key, sizeof(msg.cle) - 1);
+    //     msg.cle[sizeof(msg.cle) - 1] = '\0';
+    // }
 
     return msg;
 }
@@ -61,55 +60,23 @@ message create_id_confirmation(uint16_t id)
     msg.prix = 0;
     memset(msg.ip, 0, sizeof(msg.ip));
     msg.port = 0;
-    msg.cle[0] = '\0';
+    // msg.cle[0] = '\0';
 
     return msg;
 }
 /**
 Creer un message CODE 5  */
-message create_peer_connection_request(uint16_t id, uint8_t ip[16], uint16_t port, char *public_key)
+message create_peer_connection_request(uint16_t id, uint8_t ip[16], uint16_t port)
 {
     message m = {0};
-
-    // Set message code (5 for peer connection request)
     m.code = 5;
-
-    // Set peer ID (2 bytes)
     m.id = id;
-
-    // Set IP address (16 bytes)
-    if (ip)
-    {
-        memcpy(m.ip, ip, 16);
-    }
-    else
-    {
-        memset(m.ip, 0, 16);
-    }
-
-    // Set port number (2 bytes)
+    memcpy(m.ip, ip, 16);
     m.port = port;
-
-    // Set public key (113 bytes + null terminator)
-    if (public_key)
-    {
-        // Ensure we don't overflow the cle field (114 bytes total)
-        size_t key_len = strlen(public_key);
-        if (key_len >= sizeof(m.cle))
-        {
-            key_len = sizeof(m.cle) - 1;
-        }
-        strncpy(m.cle, public_key, key_len);
-        m.cle[key_len] = '\0'; // Ensure null termination
-    }
-    else
-    {
-        m.cle[0] = '\0'; // Empty key if none provided
-    }
-
-    // Other fields are zero-initialized by the {0} initializer
+    // memset(m.cle, 0, 113); // Initialize key field to zeros
     return m;
 }
+
 
 int struct2buf(message *m, char *buf)
 {

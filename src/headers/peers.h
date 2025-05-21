@@ -1,4 +1,3 @@
-// peer.h
 #ifndef PEERS_H
 #define PEERS_H
 
@@ -18,6 +17,6 @@ int peer_list_add(PeerList *list,  Peer *peer);
 int peer_list_remove(PeerList *list, uint16_t id);
 Peer *peer_list_find(PeerList *list, uint16_t id);
 int peer_list_load(PeerList *list, message *msg);
-int peer_list_save( PeerList *list, message *msg);
+void debug_print_hex(const char *data, size_t length);
 
 #endif

@@ -1,10 +1,10 @@
+#include "../headers/join.h"
+
 #include "../headers/peers.h"
 #include "../headers/structs/config.h"
 
 #include "../headers/network.h"
 #include "../headers/struct_mess.h"
-#include "../headers/sale_process.h"
-#include "../headers/udp_message_recv.h"
 #include <sys/select.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,8 +17,6 @@
 #include <netinet/in.h>
 #include <string.h>
 #include <time.h>
-#include <fcntl.h>
-#include <../headers/messages.h>
 
 /******************************************************************************************************
 ***************************FCTS AUXILIARS POUR join_existing_network()
@@ -44,24 +42,22 @@ int add_responding_peer(PeerList *peers, message *response)
 }
 
 /**
-Creer une connexion TCP avec un pair et lui envoie le CODE 5 puis recoit un CODE 50 OU CODE 51
-*/
-int connect_and_handshake(PeerList *peers, message *response)
-{
+ *Creer une connexion TCP avec un pair et lui envoie le CODE 5 puis recoit un CODE 50 OU CODE 51
+ */
 
-    int tcp_sock = connect_to_peer(response->ip, response->port);
+int try_connect_and_handshake(PeerList *peers, Peer *peer)
+{
+    int tcp_sock = connect_to_peer(peer->ip, peer->port);
     if (tcp_sock < 0)
     {
         fprintf(stderr, "Failed to connect to peer\n");
         return -1;
     }
 
-    /*Cette fct creer un msg CODE 5 avec les infos du pair qui essaie de rejoindre le reseau*/
     message conn_req = create_peer_connection_request(
         peers->self_id,
         peers->peers[0].ip,
-        peers->peers[0].port,
-        peers->peers[0].public_key);
+        peers->peers[0].port);
 
     if (send_message(tcp_sock, &conn_req) < 0)
     {
@@ -70,7 +66,7 @@ int connect_and_handshake(PeerList *peers, message *response)
         return -1;
     }
 
-    message *confirm_msg;
+    message *confirm_msg = NULL;
     if (receive_message_tcp(tcp_sock, &confirm_msg, JOIN_TIMEOUT) <= 0)
     {
         perror("Failed to receive ID confirmation");
@@ -87,33 +83,105 @@ int connect_and_handshake(PeerList *peers, message *response)
     {
         printf("RECEIVED CODE: %d\n", confirm_msg->code);
     }
-
+    free_message(confirm_msg);
     return tcp_sock; // Return open socket if successful
+}
+/**
+ *Si un reseau existe deja, on est cense recevoir un message UDP UNICAST CODE 4 (ici extraire l'adresse n'est pas important)
+ */
+
+PeerList *receive_peer_candidates(int udp_sock)
+{
+    PeerList *candidates = peer_list_create(10);
+    time_t start = time(NULL);
+
+    while (time(NULL) - start < 1)
+    {
+        message *response = NULL;
+        struct sockaddr_in6 sender_addr;
+        socklen_t addr_len = sizeof(sender_addr);
+
+        /*here le "extract adress" is not import bc we dont use it , mais
+        jai pas envie de reecrire la methode au complet sans le extract sinn ca sera lourd*/
+        if (receive_message_udp_and_extract_adr(udp_sock, &response, &sender_addr, &addr_len, 1) > 0 && response->code == 4)
+        {
+            printf("Received peer info from ID %d\n", response->id);
+            add_responding_peer(candidates, response);
+        }
+        free_message(response);
+    }
+
+    return candidates;
 }
 
 /**
 Gere la reception du CODE 7 (prend la liste des pairs envoye avec leurs infos et l'ajoute a sa liste perso) */
+// void handle_peer_list_sync(int tcp_sock, PeerList *peers) {
+//     message msg;
+//     ssize_t n = receive_message_tcp(tcp_sock, &msg, JOIN_TIMEOUT);
+//     if (n > 0 && msg.code == 7) {
+//         printf("RECEIVED CODE 7\n");
+//         peer_list_load(peers, &msg);
+//         memcpy(peers->enchere_ip, msg.ip, 16);
+//         peers->enchere_port = msg.port;
+//         print_peer_list(peers);
+
+//     } else if (n == 0) {
+//         printf("Connection closed by peer (no CODE 7 received)\n");
+// } else {
+//     perror("Failed to receive peer list (CODE 7)");
+// }
+// shutdown(tcp_sock, SHUT_RDWR);
+//         close_socket(tcp_sock);
+// }
 void handle_peer_list_sync(int tcp_sock, PeerList *peers)
 {
-    message *msg;
-    if (receive_message_tcp(tcp_sock, &msg, JOIN_TIMEOUT) > 0 && msg->code == 7)
+    message *msg = NULL;
+    ssize_t n = receive_message_tcp(tcp_sock, &msg, JOIN_TIMEOUT);
+
+    if (n > 0 && msg->code == 7)
     {
-        // ** DEBUG
-        // printf("RECEIVED CODE 7\n");
-        peer_list_load(peers, msg);
-        memcpy(peers->enchere_ip, msg->ip, 16);
-        peers->enchere_port = msg->port;
-        print_peer_list(peers);
+        printf("RECEIVED CODE 7 - Message size: %d\n", msg->lmess);
+
+        // Debug: print received message structure
+        // printf("Message details:\n");
+        // printf("  Code: %d\n", msg.code);
+        // printf("  ID: %d\n", msg.id);
+        // printf("  NB: %d\n", msg.nb);
+        // printf("  Port: %d\n", msg.port);
+
+        if (peer_list_load(peers, msg) == 0)
+        {
+            memcpy(peers->enchere_ip, msg->ip, 16);
+            peers->enchere_port = msg->port;
+            print_peer_list(peers);
+        }
+        else
+        {
+            fprintf(stderr, "Failed to load peer list\n");
+        }
     }
+    else if (n == 0)
+    {
+        printf("Connection closed by peer (no CODE 7 received)\n");
+    }
+    else
+    {
+        perror("Failed to receive peer list (CODE 7)");
+    }
+    // shutdown(tcp_sock, SHUT_RDWR);
+    free_message(msg);
+    close_socket(tcp_sock);
 }
 
 /***************************************************************************************************
 **************************************************************************************************** */
 
 /**
-*Retourne 0 si on est le premier pair a rejoindre
-On suppose que le pair P est celui qui essaie de rejoindre le reseau
-*/
+ *Retourne 0 si on est le premier pair a rejoindre
+ *On suppose que le pair P est celui qui essaie de rejoindre le reseau
+ */
+
 int join_existing_network(PeerList *peers, int udp_sock)
 {
     message join_msg = create_join_request(); /*On creer un message (CODE = 3 )*/
@@ -121,37 +189,29 @@ int join_existing_network(PeerList *peers, int udp_sock)
     for (int attempt = 0; attempt < MAX_JOIN_ATTEMPTS; attempt++)
     {
         printf("Attempt %d to join network...\n", attempt + 1);
+
         /*P (on) envoie le message CODE 3 a l'adresse liaison pour avertir "je veux me connecter/ creer un reseau"*/
         if (send_join_request(udp_sock, &join_msg) < 0)
             continue;
 
-        message *response;
-        struct sockaddr_in6 sender_addr;
-        socklen_t addr_len = sizeof(sender_addr);
+        PeerList *candidates = receive_peer_candidates(udp_sock);
 
-        // TODO A MODIFIER LE EXTRACT ADRESS
-        /*Si un reseau existe deja, on est cense recevoir un message UDP UNICAST CODE 4 (ici extraire l'adresse n'est pas important)*/
-        int ret = receive_message_udp_and_extract_adr(udp_sock, &response, &sender_addr, &addr_len, 8);
-        sleep(1);
+        // On tente de se connecter a chaque pair ayant repondu
+        for (size_t i = 0; i < candidates->count; i++)
+        {
+            int tcp_sock = try_connect_and_handshake(peers, &candidates->peers[i]);
 
-        if (ret > 0 && response->code == 4)
-        { // PEER_INFO_CODE
-            printf("Received peer info from ID %d\n", response->id);
-
-            /*Si un Pair Q nous repond  --> On extrait ses infos + ajouter a notre liste*/
-            add_responding_peer(peers, response);
-            /*On creer connexion TCP avec un pair Q existant du reseau + P--> Q CODE 5 + Q--> P CODE 50 ou CODE 51  */
-            int tcp_sock = connect_and_handshake(peers, response);
             if (tcp_sock < 0)
                 continue;
 
-            sleep(1);
             /*P recoit le CODE 7 = voici la liste des autres pairs sur le reseau et leurs infos */
             handle_peer_list_sync(tcp_sock, peers);
 
-            close_socket(tcp_sock);
+            peer_list_destroy(candidates);
             return 0;
         }
+
+        peer_list_destroy(candidates);
     }
 
     return -1; // Failed to join
@@ -171,7 +231,7 @@ message create_peer_list(PeerList *peers, uint8_t enchere_ip[16], uint16_t enche
     // Calculate required space for peer info
     size_t peer_info_size = peers->count * (sizeof(uint16_t) * 2); // ID + port
     peer_info_size += peers->count * 16;                           // IPv6 address
-    peer_info_size += peers->count * 114;                          // Public key
+    // peer_info_size += peers->count * 114;                          // Public key
 
     // Ensure our message buffer can handle this
     if (peer_info_size > sizeof(msg.mess) - 1)
@@ -222,8 +282,7 @@ void handle_code6_message(message *msg, PeerList *peers)
         // Update existing peer info
         memcpy(existing->ip, msg->ip, 16);
         existing->port = msg->port;
-        strncpy(existing->public_key, msg->cle, sizeof(existing->public_key));
-        existing->last_seen = time(NULL);
+        // strncpy(existing->public_key, msg->cle, sizeof(existing->public_key));
     }
     else
     {
@@ -232,8 +291,7 @@ void handle_code6_message(message *msg, PeerList *peers)
             .id = msg->id,
             .port = msg->port};
         memcpy(new_peer.ip, msg->ip, 16);
-        strncpy(new_peer.public_key, msg->cle, sizeof(new_peer.public_key));
-        new_peer.last_seen = time(NULL);
+        // strncpy(new_peer.public_key, msg->cle, sizeof(new_peer.public_key));
         peer_list_add(peers, &new_peer);
     }
 
@@ -250,7 +308,7 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers)
         return;
     }
 
-    message *request;
+    message *request = NULL;
     if (receive_message_tcp(client_sock, &request, -1) <= 0)
     {
         close_socket(client_sock);
@@ -259,95 +317,111 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers)
 
     switch (request->code)
     {
-    case 5:
-    { // PEER_CONNECTION_REQUEST
-        // Check if ID is available
-        message response;
-        if (peer_list_find(peers, request->id))
-        {
-            // ID taken, assign new one
-            uint16_t new_id = 1;
-            while (peer_list_find(peers, new_id))
-                new_id++;
-
-            response = create_id_confirmation(new_id);
-            /*On envoie le code 51 avec toutes les ifnos */
-            printf("SENDING CODE 51 with new ID\n");
-
-            send_message(client_sock, &response);
-
-            // Update request with new ID
-            request->id = new_id;
-        }
-        else
-        {
-            response.code = 50; // ID_ACCEPTED_CODE
-            // ** DEBUG
-            // printf("SENDING CODE 50\n");
-            send_message(client_sock, &response);
-        }
-
-        /* CODE 6 : On envoie a tous les pairs TCP les identifiants du nouvel arrive ( ID | IP | PORT | CLE)*/
-
-        message peer_info_msg = create_peer_info_broadcast(
-            request->id,
-            request->ip,
-            request->port,
-            request->cle);
-
-        // Send to all peers except ourselves and the new peer
-        for (size_t i = 0; i < peers->count; i++)
-        {
-            if (peers->peers[i].id != peers->self_id && peers->peers[i].id != request->id)
-            {
-                int peer_sock = connect_to_peer(peers->peers[i].ip, peers->peers[i].port);
-                if (peer_sock >= 0)
-                {
-                    send_message(peer_sock, &peer_info_msg);
-                    close_socket(peer_sock);
-                }
-            }
-        }
-
-        /*CODE 7 on envoie la liste des pairs deja sur le reseau au nouvel arrive*/
-        // Add new peer to our list
-        Peer new_peer = {
-            .id = request->id,
-            .port = request->port};
-        memcpy(new_peer.ip, request->ip, 16);
-        strncpy(new_peer.public_key, request->cle, sizeof(new_peer.public_key));
-        peer_list_add(peers, &new_peer);
-
-        printf("the size is currently : %ld\n", peers->count);
-        // Send peer list back
-        response = create_peer_list(peers, peers->enchere_ip, peers->enchere_port);
-        send_message(client_sock, &response);
-        print_peer_list(peers);
-        // ** DEBUG
-        // printf("SENT CODE 7 to the new pair that joined us\n");
+    case 5: // PEER_CONNECTION_REQUEST
+        handle_new_peer_connection(client_sock, request, peers);
         break;
-    }
-    case 6:
-    {
+
+    case 6: // PEER_INFO_BROADCAST
         handle_code6_message(request, peers);
-        printf("***THE PEER LIST MESDAMES ET MESSIEURS***\n");
+        printf("***UPDATED PEER LIST***\n");
         print_peer_list(peers);
         break;
-    }
+
     default:
         fprintf(stderr, "Unknown message code: %d\n", request->code);
     }
-
+    free_message(request);
     close_socket(client_sock);
 }
 
+/********************************************************************************************
+***************************FCts quxiliares de handle_incoming_tcp****************************
+**********************************************************************************************/
+
+void handle_new_peer_connection(int client_sock, message *request, PeerList *peers)
+{
+    message response;
+
+    /*On envoie le code 51 avec toutes les ifnos */
+    if (peer_list_find(peers, request->id))
+    {
+        uint16_t new_id = 1;
+        while (peer_list_find(peers, new_id))
+            new_id++;
+        response = create_id_confirmation(new_id);
+        printf("SENDING CODE 51 with new ID\n");
+        request->id = new_id;
+    }
+    else
+    {
+        response.code = 50;
+        printf("SENDING CODE 50\n");
+    }
+    send_message(client_sock, &response);
+
+    /* CODE 6 : On envoie a tous les pairs TCP les identifiants du nouvel arrive ( ID | IP | PORT | CLE)*/
+    printf("SENDING CODE 6\n");
+    message peer_info_msg = create_peer_info_broadcast(
+        request->id, request->ip, request->port);
+
+    broadcast_to_peers(peers, &peer_info_msg, request->id);
+    // Add peer and send peer list
+    /*CODE 7 on envoie la liste des pairs deja sur le reseau au nouvel arrive*/
+    add_peer_to_list(peers, request);
+    send_peer_list(client_sock, peers);
+    sleep(3);
+    close_socket(client_sock);
+}
+
+void broadcast_to_peers(PeerList *peers, message *msg, uint16_t exclude_id)
+{
+    // printf("inside broadcast_to_peers\n");
+    for (size_t i = 0; i < peers->count; i++)
+    {
+        if (peers->peers[i].id != peers->self_id &&
+            peers->peers[i].id != exclude_id)
+        {
+            print_ipv6_address(peers->peers[i].ip);
+            int peer_sock = connect_to_peer(peers->peers[i].ip, peers->peers[i].port);
+            if (peer_sock >= 0)
+            {
+                send_message(peer_sock, msg);
+                close_socket(peer_sock);
+            }
+        }
+    }
+}
+
+void add_peer_to_list(PeerList *peers, message *request)
+{
+    Peer new_peer = {
+        .id = request->id,
+        .port = request->port};
+    memcpy(new_peer.ip, request->ip, 16);
+    // strncpy(new_peer.public_key, request->cle, sizeof(new_peer.public_key));
+    peer_list_add(peers, &new_peer);
+}
+
+void send_peer_list(int sock, PeerList *peers)
+{
+    printf("SENDING CODE 7\n");
+    message response = create_peer_list(peers, peers->enchere_ip, peers->enchere_port);
+    send_message(sock, &response);
+    printf("Peer list sent (count: %ld)\n", peers->count);
+    print_peer_list(peers);
+}
+
+/******************************************************************************************************
+***************************FCTS AUXILIARES POUR LE MAIN
+*****************************************************************************************************/
+
 void initialize_1st_peer_info(PeerList *peers)
 {
-    memset(&peers->peers[0], 0, sizeof(peers->peers[0]));
     peers->self_id = rand() % 65535 + 1;
     peers->peers[0].id = peers->self_id;
     peers->peers[0].port = LIAISON_PORT;
     peers->count = 1;
+    // memset(peers->peers[0].public_key, 0, CLE_SIZE);
 }
 
 /*La seule adresse ip  qui nous interesse ets celle de l'interface eth0 */
