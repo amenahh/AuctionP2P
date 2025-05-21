@@ -1,5 +1,5 @@
 #include <openssl/evp.h>
-#include <message.h>
+#include "message.h"
 #include <messages.h>
 #define MAX 1024
 #include <peer.h>
@@ -41,7 +41,7 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
     while (cmp_rep < total_Peer){
         memset(&recu,0,sizeof(recu));
         // int r = reveice_message_udp_and_extract_adr(udp_sock,&receive_message_tcp,&size_adr_peer_p,5);
-        int r = receive_message_udp_and_extract_adr(udp_sock,recu,NULL,NULL,5);
+        int r = receive_message_udp_and_extract_adr(udp_sock,&recu,NULL,NULL,5);
         if (r == 0){
             // TODO faire la section G
         }
@@ -66,7 +66,10 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
     // on a reçu le message de tt le monde 
     message **a_envoyer = processus_consensus_mess4(cmp_rep,m_pair_Q->mess,m_pair_Q->sig);
     char buf[MAX];
-    int t = structs2buf(a_envoyer,total_Peer,&buf);
+    int t = structs2buf(a_envoyer,total_Peer,buf);
+    if (t < 0){
+        return -1;
+    }
     s = send_message_to_liaison_addr(udp_sock,buf,strlen(buf));    
     if (s < 0){
         return -1;

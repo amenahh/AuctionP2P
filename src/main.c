@@ -97,7 +97,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
             if (vente == 3 && time(NULL) - last_enchere >= 30)
             {
-                finalisation_enchere(msg_copy, sales_list, udp_sock, last_bidder,cmpt_sale);
+                finalisation_enchere(msg_copy, sales_list, udp_sock, last_bidder,cmpt_sale,peers->count);
                 vente = -1;
                 continue;
             }

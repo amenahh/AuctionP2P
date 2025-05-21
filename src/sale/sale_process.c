@@ -7,6 +7,7 @@
 #include <../headers/structs/sale.h>
 #include "../headers/sale_process.h"
 #include "../headers/utils.h"
+#include "../headers/consensus.h"
 
 #include <sys/select.h>
 #include <stdio.h>
@@ -103,8 +104,14 @@ int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int
     // ** DEBUG
     // printf("Message à envoyer : \n");
     // print_message(m);
+    char buffer[1024];
+    int len = struct2buf(m, buffer);
+    if (len < 0)
+    {
+        return -1;
+    }
 
-    int s = send_message_to_liaison_addr(udpsock, m);
+    int s = send_message_to_liaison_addr(udpsock, buffer,len);
 
     *vente = 2;
     *last_enchere = time(NULL);
@@ -115,13 +122,19 @@ int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int
 message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_list, int cmpt_sale)
 {
     message *m = encherir_vente(list->self_id, info[1], info[0]);
+    char buffer[1024];
+    int len = struct2buf(m, buffer);
+    if (len < 0)
+    {
+        return NULL;
+    }
     // ** DEBUG
     // printf("Message à envoyer : \n");
     // print_message(m);
     int i = -1;
     if ((i = find_sale(info[1], sales_list, cmpt_sale)) >= 0 && (sale_is_active(sales_list[i]) == 1))
     {
-        int s = send_message_to_liaison_addr(udp_sock, m);
+        int s = send_message_to_liaison_addr(udp_sock, buffer,len);
         if (s < 0)
         {
             perror("send udp");
@@ -163,7 +176,14 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
             sale_update(&sales_list[i], msg_copy->prix, msg_copy->id);
             printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur = %u\n",
                    COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
-            int s = send_message_to_liaison_addr(udp_sock, msg_copy);
+            
+            char buffer[1024];
+            int len = struct2buf(msg_copy, buffer);
+            if (len < 0)
+            {
+                return -1;
+            }
+            int s = send_message_to_liaison_addr(udp_sock, buffer,len);
             if (s < 0)
             {
                 perror("send udp");
@@ -196,7 +216,13 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
         }
     }
     message *m = finalisation_mess1(sales_list[i].superviseur_id, sales_list[i].num_vente, sales_list[i].prix_courant);
-    int s = send_message_to_liaison_addr(udp_sock, m);
+    char buffer[1024];
+    int len = struct2buf(m, buffer);
+    if (len < 0)
+    {
+        return -1;
+    }
+    int s = send_message_to_liaison_addr(udp_sock, buffer,len);
     if (s < 0)
     {
         return -1;
@@ -208,7 +234,7 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
     return 0;
 }
 
-void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int last_bidder, int cmpt_sale)
+void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int last_bidder, int cmpt_sale,int nombre_peer)
 {
     int i = 0;
 
@@ -233,13 +259,20 @@ void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int
         printf("%d...\n", i);
         sleep(1);
     }
-    int s = send_message_to_liaison_addr(udp_sock, m);
-    if (s < 0)
-        return;
+    // char buffer[1024];
+    // int len = struct2buf(m, buffer);
+    // if (len < 0)
+    // {
+    //     return;
+    // }
+    // int s = send_message_to_liaison_addr(udp_sock,buffer,len);
+    // if (s < 0)
+    //     return;
 
     sale_close(&sales_list[i]);
     printf("%s[INFO]%s Fin de la vente #%u, dernier prix : %u par %u.\n", COLOR_CYAN, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, id);
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
 
     // PROCESSUS DE CONSENSUS
+    int c= consensus(udp_sock,m,nombre_peer);
 }
