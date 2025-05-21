@@ -13,9 +13,11 @@
 bool pas_encore_rep(int *tab,int id,ssize_t size){
     for (ssize_t i = 0; i< size;i++){
         if (tab[i] == id){
+            printf("dans pas encore rep c'est false\n");
             return false;
         }
     }
+    printf("dans pas encore rep c'est true\n");
     return true;
 }
 
@@ -61,6 +63,8 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
                 cmp_rep++;
             }else{
                 printf("c'est pas le bon message\n");
+                printf("recu->code = %d et le code bon = %d",recu->code,1);
+                printf("m_pair_Q mess = %s et recu->mess = %s\n",m_pair_Q->mess,recu->mess);
                 continue;
             }
             // TODO si on recoit un mess concurrent ?? SECTION F
