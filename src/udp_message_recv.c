@@ -88,7 +88,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
             printf("%s[SUCCÉS]%s Nouvelle enchère d'un pair.\n", COLOR_GREEN, COLOR_RESET);
             printf("%s[INFO]%s De la part du paire n°%u pour la vente #%u au prix %u.\n", COLOR_CYAN, COLOR_RESET, msg->id, msg->numv, msg->prix);
         }
-        if (peers->peers[peers->self_id].id != sales_list->superviseur_id){ // si c pas le superviseur
+        if (peers->peers[0].id != sales_list->superviseur_id){ // si c pas le superviseur
             printf("je vais envoyer le message au superviseur");
             char*sig=malloc(sizeof(char)*SIG_SIZE);
             memset(sig,0,strlen(sig));
@@ -127,7 +127,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
             printf("%s[PERDU]%s J'ai perdu l'enchère.\n", COLOR_PINK, COLOR_RESET);
         }
 
-        if (peers->peers[peers->self_id].id != sales_list->superviseur_id){ // si c pas le superviseur
+        if (peers->peers[0].id != sales_list->superviseur_id){ // si c pas le superviseur
             printf("je vais envoyer le message au superviseur");
             char*sig=malloc(sizeof(char)*SIG_SIZE);
             memset(sig,0,strlen(sig));

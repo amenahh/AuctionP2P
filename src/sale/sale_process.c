@@ -276,4 +276,10 @@ void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int
     // PROCESSUS DE CONSENSUS
     printf("Je vais appeler le consensus\n");
     int c= consensus(udp_sock,m,nombre_peer);
+    if (c < 0){
+        printf("le consensus s'est mal passé rip\n");
+    }
+    else{
+        printf("mais c carré tt ça le consensus passe gg\n");
+    }
 }
