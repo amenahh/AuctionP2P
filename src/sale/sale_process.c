@@ -7,6 +7,7 @@
 #include <../headers/structs/sale.h>
 #include "../headers/sale_process.h"
 #include "../headers/utils.h"
+#include "../headers/consensus.h"
 
 #include <sys/select.h>
 #include <stdio.h>
@@ -112,8 +113,15 @@ message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_li
     return m;
 }
 
-int verifier_enchere(message *msg_copy, sale *sales_list, uint16_t me_id, int udp_sock, int cmpt_sale, time_t *last_enchere)
+int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int cmpt_sale, int nombre_peer)
 {
+    // ** DEBUG
+    // for (int j = 0; sales_list[j] != NULL; j++)
+    // {
+    //     printf("sales_list[%d]->num_vente = %u\n", j, sales_list[j]->num_vente);
+    // }
+    // printf("msg_copy->numv = %u\n", msg_copy->numv);
+    /* -------------------------------------------------------- */
     int i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
     if (i == -1)
     {
@@ -130,15 +138,18 @@ int verifier_enchere(message *msg_copy, sale *sales_list, uint16_t me_id, int ud
             sale_update(&sales_list[i], msg_copy->prix, msg_copy->id);
             printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur = %u\n",
                    COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
-            // send code 10 pour dire que le superviseur valide l'enchère
-            char buf[MTU];
-            int r = struct2buf(msg_copy, buf);
-            int s = send_message_to_liaison_addr(udp_sock, buf, r);
-            if (s < 0)
+
+            // JE SUIS CENSé ENGAGER LE PROCESSUS DE CONSENSUS
+            int c = consensus(udp_sock, msg_copy, nombre_peer);
+            if (c < 0)
             {
-                perror("send udp");
-                return -1;
+                printf("le consensus s'est mal passé rip\n");
             }
+            else
+            {
+                printf("mais c carré tt ça le consensus passe gg\n");
+            }
+
             *last_enchere = time(NULL);
         }
         else
@@ -153,26 +164,36 @@ int verifier_enchere(message *msg_copy, sale *sales_list, uint16_t me_id, int ud
 
 int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t *last_enchere, int cmpt_sale)
 {
-    int i = (msg_copy != NULL) ? find_sale(msg_copy->numv, sales_list, cmpt_sale) : 0;
-    if (i < 0)
+    int i = 0;
+    if (msg_copy != NULL)
     {
-        printf("%s[ERREUR]%s Vente non trouvée.\n", COLOR_RED, COLOR_RESET);
-        return -1;
+        i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
+        if (i < 0)
+        {
+            printf("%s[ERREUR]%s Vente non trouvée.\n", COLOR_RED, COLOR_RESET);
+            return -1;
+        }
     }
     message *m = finalisation_mess1(sales_list[i].superviseur_id, sales_list[i].num_vente, sales_list[i].prix_courant);
-    // ca send code 11
-    char buf[MTU];
-    int r = struct2buf(m, buf);
-    int s = send_message_to_liaison_addr(udp_sock, buf, r);
-    free_message(m);
-    if (s < 0)
+    char buffer[1024];
+    int len = struct2buf(m, buffer);
+    if (len < 0)
+    {
         return -1;
+    }
+    int s = send_message_to_liaison_addr(udp_sock, buffer, len);
+    if (s < 0)
+    {
+        return -1;
+    }
     *last_enchere = time(NULL);
-    printf("%s[ALERTE]%s 30 secondes sans nouvelle enchère sur la vente #%u.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
+
+    printf("%s[ALERTE]%s 30 seconde sont passées sans nouvelles enchères sur la vente #%u.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
+
     return 0;
 }
 
-void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale)
+void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale, int nombre_peer)
 {
     int i = (msg_copy != NULL) ? find_sale(msg_copy->numv, sales_list, cmpt_sale) : 0;
     if (i < 0 || !sale_is_active(sales_list[i]))
@@ -188,15 +209,29 @@ void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int
         printf("%d...\n", j);
         sleep(1);
     }
-    // ca send code 12
-    char buf[MTU];
-    int r = struct2buf(m, buf);
-    int s = send_message_to_liaison_addr(udp_sock, buf, r);
-    free_message(m);
-    if (s < 0)
-        return;
+    // char buffer[1024];
+    // int len = struct2buf(m, buffer);
+    // if (len < 0)
+    // {
+    //     return;
+    // }
+    // int s = send_message_to_liaison_addr(udp_sock,buffer,len);
+    // if (s < 0)
+    //     return;
+
+    // PROCESSUS DE CONSENSUS
+    printf("Je vais appeler le consensus\n");
+    int c = consensus(udp_sock, m, nombre_peer);
+    if (c < 0)
+    {
+        printf("le consensus s'est mal passé rip\n");
+    }
+    else
+    {
+        printf("mais c carré tt ça le consensus passe gg\n");
+    }
+
     sale_close(&sales_list[i]);
     printf("%s[INFO]%s Fin de la vente #%u, dernier prix : %u par %u.\n", COLOR_CYAN, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, id);
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
-    // Processus de consensus à implémenter ici si besoin
 }

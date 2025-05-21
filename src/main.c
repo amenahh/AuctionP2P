@@ -156,7 +156,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
             if (vente == 3 && time(NULL) - last_enchere >= 30)
             {
                 // Envoie code 12
-                finalisation_enchere(msg_copy, sales_list, udp_sock, cmpt_sale);
+                finalisation_enchere(msg_copy, sales_list, udp_sock, cmpt_sale, peers->count);
                 vente = -1;
                 continue;
             }
@@ -164,7 +164,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
             if (vente == 2 && msg_copy != NULL)
             {
                 // Envoie code 10
-                if (verifier_enchere(msg_copy, sales_list, me->id, udp_sock, cmpt_sale, &last_enchere) < 0)
+                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock,cmpt_sale ,peers->count) < 0)
                     break;
                 else
                     continue;
