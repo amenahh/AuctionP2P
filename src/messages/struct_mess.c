@@ -6,66 +6,7 @@
 
 #include "../headers/struct_mess.h"
 
-message create_join_request()
-{
-    message m = {0};
-    m.code = 3; // JOIN_REQUEST_CODE
-    return m;
-}
 
-message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port)
-{
-    message msg = {0};
-    msg.code = 6; // PEER_INFO_BROADCAST_CODE
-    msg.id = id;
-    memcpy(msg.ip, ip, 16);
-    msg.port = port;
-
-    // if (public_key) {
-    //     strncpy(msg.cle, public_key, sizeof(msg.cle) - 1);
-    //     msg.cle[sizeof(msg.cle) - 1] = '\0';
-    // }
-
-    return msg;
-}
-
-message create_id_confirmation(uint16_t id)
-{
-    message msg;
-
-    // Initialize all fields to 0 or empty
-    memset(&msg, 0, sizeof(message));
-
-    // Set the required fields
-    msg.code = 51; // Confirmation code for new ID
-    msg.id = id;   // The new ID to assign
-
-    // All other fields can remain empty/zero as they're not used in this message type
-    msg.lmess = 0;
-    msg.lsig = 0;
-    msg.mess[0] = '\0';
-    msg.sig[0] = '\0';
-    msg.nb = 0;
-    msg.numv = 0;
-    msg.prix = 0;
-    memset(msg.ip, 0, sizeof(msg.ip));
-    msg.port = 0;
-    // msg.cle[0] = '\0';
-
-    return msg;
-}
-/**
-Creer un message CODE 5  */
-message create_peer_connection_request(uint16_t id, uint8_t ip[16], uint16_t port)
-{
-    message m = {0};
-    m.code = 5;
-    m.id = id;
-    memcpy(m.ip, ip, 16);
-    m.port = port;
-    // memset(m.cle, 0, 113); // Initialize key field to zeros
-    return m;
-}
 
 
 int struct2buf(message *m, char *buf)

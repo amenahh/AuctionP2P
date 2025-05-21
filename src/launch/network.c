@@ -177,7 +177,7 @@ int accept_tcp_connection(int tcp_sock)
     char client_ip[INET6_ADDRSTRLEN];
     inet_ntop(AF_INET6, &client_addr.sin6_addr, client_ip, INET6_ADDRSTRLEN);
 
-    // ** DEBUG 
+    // ** DEBUG
     // printf("Accepted TCP connection from [%s]:%d\n",
     //        client_ip,
     //        ntohs(client_addr.sin6_port));
@@ -212,23 +212,14 @@ int connect_to_peer(uint8_t ip[16], uint16_t port)
     return sock;
 }
 
-ssize_t send_message_to_liaison_addr(int udp_sock, message *msg)
+ssize_t send_message_to_liaison_addr(int udp_sock, char *buffer, int len)
 {
     // Validate parameters
-    if (udp_sock < 0 || !msg)
+    if (udp_sock < 0 || !buffer)
     {
         errno = EINVAL;
         return -1;
     }
-
-    // Convert message to buffer
-    char buffer[1024];
-    int len = struct2buf(msg, buffer);
-    if (len < 0)
-    {
-        return -1;
-    }
-
     // Prepare multicast destination address
     struct sockaddr_in6 mcast_addr = {0};
     mcast_addr.sin6_family = AF_INET6;
@@ -271,7 +262,7 @@ int send_message_udp_unicast(int udp_sock, message *msg, struct sockaddr_in6 *de
     // Send the message
     ssize_t bytes_sent = sendto(udp_sock,
                                 buffer,
-                                r ,
+                                r,
                                 0,
                                 (struct sockaddr *)dest_addr,
                                 sizeof(struct sockaddr_in6));
@@ -293,15 +284,9 @@ int send_message_udp_unicast(int udp_sock, message *msg, struct sockaddr_in6 *de
     return 0;
 }
 
-ssize_t send_message(int sock, message *msg)
+ssize_t send_message(int sock, int len, char *buf)
 {
-    char buffer[1024]; // Taille suffisante pour contenir le plus grand message
-    int len = struct2buf(msg, buffer);
-    if (len < 0)
-    {
-        return -1;
-    }
-    return send(sock, buffer, len, 0);
+    return send(sock, buf, len, 0);
 }
 int receive_message_udp_and_extract_adr(int sock, message **msg, struct sockaddr_in6 *src_addr, socklen_t *addrlen, int timeout_sec)
 {
@@ -330,6 +315,7 @@ int receive_message_udp_and_extract_adr(int sock, message **msg, struct sockaddr
     return 1;
 }
 
+// TODO : retourner le buffer
 int receive_message_tcp(int sock, message **msg, int timeout_sec)
 {
     // printf("Inside the received_message_tcp method\n");
@@ -345,7 +331,7 @@ int receive_message_tcp(int sock, message **msg, int timeout_sec)
         printf("We have a timeout or an error\n");
         return ready; // Timeout or error
     }
-    char buffer[1024];
+    char buffer[MTU];
     ssize_t len = recv(sock, buffer, sizeof(buffer), 0);
     if (len <= 0)
     {

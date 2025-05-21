@@ -3,9 +3,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <arpa/inet.h>
-
+#include "../headers/structs/peerList.h"
+#include "../headers/peers.h"
 #include "../headers/messages.h"
-
 
 // & processus de consensus
 // Message envoyé par tous les pairs au superviseur
@@ -79,7 +79,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     {
         // TODO : à gérer plus tard > de 4 pairs
         msgs[0]->code = 20;
-        }
+    }
 
     return msgs;
 }
@@ -200,33 +200,27 @@ message *rejoindre_enchere_mess5(uint16_t id, uint8_t ip[16], uint16_t port, cha
 }
 
 // TODO : peut etre donner direct a la fonction le tableau des paires ( à gamberger )
-message **rejoindre_enchere_mess6(uint16_t id, uint8_t ip[16], uint16_t port, uint16_t nb)
+message **rejoindre_enchere_mess6(PeerList *peers)
 {
-    if (nb == 0)
-        return NULL;
-
-    message **msgs = malloc(sizeof(message *) * (nb + 1));
+    message **msgs = malloc(sizeof(message *) * (peers->count));
     if (!msgs)
         return NULL;
-
-    // Message principal
     msgs[0] = malloc(sizeof(message));
     if (!msgs[0])
     {
         free(msgs);
         return NULL;
     }
-    initialize_message(msgs[0]);
     msgs[0]->code = 7;
-    msgs[0]->id = id;
-    memcpy(msgs[0]->ip, ip, sizeof(msgs[0]->ip));
-    msgs[0]->port = port;
-    msgs[0]->nb = nb;
+    msgs[0]->id = peers->self_id;
+    memcpy(msgs[0]->ip, peers->enchere_ip, sizeof(msgs[0]->ip));
+    msgs[0]->port = peers->enchere_port;
+    msgs[0]->nb = peers->count;
 
-    // Messages des pairs
-    for (int i = 1; i <= nb; i++)
+    // ICI RECHECK LA CONDTION DE LA BOUCLE
+    for (size_t i = 1; i < peers->count; i++)
     {
-        msgs[i] = suffixe_info(i, (uint8_t[]){255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255}, 65535, "L8xZqA7w4BdP1Nf6YeCtV0JMKh3RgU9XiOqEbW5v2mTLsnFdGrAyUkHZCXMp");
+        msgs[i] = suffixe_info(peers->peers[i].id, peers->peers[i].ip, peers->peers[i].port, peers->peers[i].public_key);
         if (!msgs[i])
         {
             free_messages(msgs, i);

@@ -52,10 +52,5 @@ message **buf2structs(char *buffer, int *count, int lenbuffer);
 void free_messages(message **msgs, int count);
 void free_message(message *m);
 
-message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port);
-// Message creation functions
-message create_join_request();
-message create_peer_connection_request(uint16_t id,  uint8_t ip[16], uint16_t port);
-message create_id_confirmation(uint16_t id);
 
 #endif

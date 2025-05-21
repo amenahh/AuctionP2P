@@ -83,7 +83,9 @@ int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int
     (*cmpt_sale)++;
     message *m = initier_vente(super->id, numv, prixb);
     // Ici ca send le message de code 8
-    int s = send_message_to_liaison_addr(udpsock, m);
+    char buf[MTU];
+    int r = struct2buf(m, buf);
+    int s = send_message_to_liaison_addr(udpsock, buf, r);
     free_message(m);
     return s;
 }
@@ -98,7 +100,9 @@ message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_li
     }
     message *m = encherir_vente(list->self_id, info[1], info[0]);
     // Ici ca send le message de code 9
-    int s = send_message_to_liaison_addr(udp_sock, m);
+    char buf[MTU];
+    int r = struct2buf(m, buf);
+    int s = send_message_to_liaison_addr(udp_sock, buf, r);
     if (s < 0)
     {
         perror("send udp");
@@ -127,7 +131,9 @@ int verifier_enchere(message *msg_copy, sale *sales_list, uint16_t me_id, int ud
             printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur = %u\n",
                    COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
             // send code 10 pour dire que le superviseur valide l'enchère
-            int s = send_message_to_liaison_addr(udp_sock, msg_copy);
+            char buf[MTU];
+            int r = struct2buf(msg_copy, buf);
+            int s = send_message_to_liaison_addr(udp_sock, buf, r);
             if (s < 0)
             {
                 perror("send udp");
@@ -155,7 +161,9 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
     }
     message *m = finalisation_mess1(sales_list[i].superviseur_id, sales_list[i].num_vente, sales_list[i].prix_courant);
     // ca send code 11
-    int s = send_message_to_liaison_addr(udp_sock, m);
+    char buf[MTU];
+    int r = struct2buf(m, buf);
+    int s = send_message_to_liaison_addr(udp_sock, buf, r);
     free_message(m);
     if (s < 0)
         return -1;
@@ -181,7 +189,9 @@ void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int
         sleep(1);
     }
     // ca send code 12
-    int s = send_message_to_liaison_addr(udp_sock, m);
+    char buf[MTU];
+    int r = struct2buf(m, buf);
+    int s = send_message_to_liaison_addr(udp_sock, buf, r);
     free_message(m);
     if (s < 0)
         return;

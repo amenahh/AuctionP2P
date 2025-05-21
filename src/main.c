@@ -112,7 +112,9 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
             {
                 printf("%s[INFO]%s Je suis %u et je souhaite quitter l'enchère.\n", COLOR_CYAN, COLOR_RESET, peers->self_id);
                 message *m = quitter_enchere(peers->self_id);
-                int s = send_message_to_liaison_addr(udp_sock, m);
+                char buf[MTU];
+                int r = struct2buf(m, buf);
+                int s = send_message_to_liaison_addr(udp_sock, buf, r);
                 if (s < 0)
                 {
                     perror("send udp");

@@ -56,23 +56,23 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
     case 3:
         handle_join_request(udp_sock, peers, &sender_addr);
         break;
-    case 8:
+    case 8: // Un pair a init une ventre
         handle_sale_init(sales_list, cmpt_sale, msg);
         break;
-    case 9:
+    case 9: // Un pair a enchéris
         if (handle_bid(peers, sales_list, vente, last_enchere, cmpt_sale, msg))
             return msg;
         break;
-    case 10:
+    case 10: // Le superviseur préviens que ya un pair qui a enchéri
         handle_new_bid(peers, sales_list, cmpt_sale, msg);
         break;
-    case 11:
+    case 11: // Annonce que l'enchère vas se clôturer
         handle_closure_announce(msg);
         break;
-    case 12:
+    case 12: // Cloture de l'enchère
         handle_closure(peers, msg);
         break;
-    case 13:
+    case 13: // Un pair veut partir
         handle_peer_departure(peers, msg);
         break;
     default:
@@ -84,23 +84,23 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
 
 void handle_join_request(int udp_sock, PeerList *peers, struct sockaddr_in6 *sender_addr)
 {
-    printf("Demande de connexion reçue d'un nouveau pair\n");
+    printf("%s[INFO]%s Demande de connexion reçue d'un nouveau pair\n", COLOR_CYAN, COLOR_RESET);
     message *response = rejoindre_enchere_mess3(
         peers->self_id,
         peers->peers[0].ip,
         peers->peers[0].port);
     if (send_message_udp_unicast(udp_sock, response, sender_addr) != 0)
     {
-        fprintf(stderr, "Erreur lors de l'envoi de la réponse UDP\n");
+        fprintf(stderr, "%s[ERREUR]%s Erreur lors de l'envoi de la réponse UDP\n", COLOR_RED, COLOR_RESET);
     }
 }
 
 void handle_sale_init(sale *sales_list, int *cmpt_sale, message *msg)
 {
-    printf("%s[INFO]%s Nouvelle vente initialisée.\n", COLOR_GREEN, COLOR_RESET);
-    printf("Vente lancée par : %u\n", msg->id);
-    printf("Numéro de vente : %u\n", msg->numv);
-    printf("Prix de départ : %u\n", msg->prix);
+    printf("%s[INFO]%s Nouvelle vente initialisée.\n", COLOR_CYAN, COLOR_RESET);
+    printf("    - Vente lancée par : %u\n", msg->id);
+    printf("    - Numéro de vente : %u\n", msg->numv);
+    printf("    - Prix de départ : %u\n", msg->prix);
     sale_init(&sales_list[*cmpt_sale], msg->numv, msg->prix, msg->id);
     (*cmpt_sale)++;
 }

@@ -139,15 +139,12 @@ message *rejoindre_enchere_mess5(uint16_t id, uint8_t ip[16], uint16_t port, cha
  *
  * @note unicast TCP
  *
- * @param id identifiant du superviseur
- * @param ip adresse enchere
- * @param port numéro de port de l'adresse enchere
- * @param nb nombre de pair dans le système
+ * @param peers la liste des pairs présents
  *
  * @warning  malloc effectué ici donc faut free.
  * @return tableau de structure avec tout les messages à envoyé
  */
-message **rejoindre_enchere_mess6(uint16_t id, uint8_t ip[16], uint16_t port, uint16_t nb);
+message **rejoindre_enchere_mess6(PeerList *peers);
 
 // ^ Déroulement d'une vente
 /**
@@ -269,7 +266,7 @@ message *disparition_superviseur(uint16_t id, uint32_t numv);
  *
  * @param id id du pair qui annonce la disparition
  * @param nb nombre de pairs disparus
- * 
+ *
  * @warning malloc effectué ici donc faut free.
  * @return la structure formant le message à envoyé
  */
