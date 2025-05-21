@@ -2,6 +2,7 @@
 #include "headers/peers.h"
 #include "headers/struct_mess.h"
 #include "headers/structs/config.h"
+#include "headers/messages.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,6 +88,17 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
             printf("%s[SUCCÉS]%s Nouvelle enchère d'un pair.\n", COLOR_GREEN, COLOR_RESET);
             printf("%s[INFO]%s De la part du paire n°%u pour la vente #%u au prix %u.\n", COLOR_CYAN, COLOR_RESET, msg->id, msg->numv, msg->prix);
         }
+        if (peers->peers[peers->self_id].id != sales_list->superviseur_id){ // si c pas le superviseur
+            char*sig=malloc(sizeof(char)*SIG_SIZE);
+            memset(sig,0,strlen(sig));
+            message *msg_peer = processus_consensus_mess1(peers->self_id,buffer,sig);
+            int s = send_message_udp_unicast(udp_sock,msg_peer,&sender_addr);
+            if (s < 0){
+                perror("problème lors du send de la validation à envoyer au superviseur pour le code dix");
+                return NULL;
+            }
+        }
+        
         int i = find_sale(msg->numv, sales_list, *cmpt_sale);
         if (i < 0)
         {
@@ -112,6 +124,17 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         else
         {
             printf("%s[PERDU]%s J'ai perdu l'enchère.\n", COLOR_PINK, COLOR_RESET);
+        }
+
+        if (peers->peers[peers->self_id].id != sales_list->superviseur_id){ // si c pas le superviseur
+            char*sig=malloc(sizeof(char)*SIG_SIZE);
+            memset(sig,0,strlen(sig));
+            message *msg_peer = processus_consensus_mess1(peers->self_id,buffer,sig);
+            int s = send_message_udp_unicast(udp_sock,msg_peer,&sender_addr);
+            if (s < 0){
+                perror("problème lors du send de la validation à envoyer au superviseur pour le code douze");
+                return NULL;
+            }
         }
     }
     return msg;
