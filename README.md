@@ -12,5 +12,8 @@
 ## Compiler et éxécuter 
 ``make && clean && ./auctionP2P`` 
 
+## Les machines réveillées sur lulu
+``/usr/local/sbin/clients_on``
+
 by mushtaq benmalek merah
 

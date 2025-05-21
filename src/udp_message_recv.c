@@ -15,7 +15,7 @@
 #include "headers/structs/sale.h"
 #include "headers/utils.h"
 
-message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int *cmpt_sale)
+message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int *cmpt_sale, int* vente)
 {
     message *msg = malloc(sizeof(message));
     initialize_message(msg);
@@ -78,6 +78,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
             printf("%s[ERREUR]%s le superviseur peut pas enchérir sur sa propre vente.\n", COLOR_RED, COLOR_RESET);
         }
         printf("%s[INFO]%s Offre d'enchère reçue.\n", COLOR_CYAN, COLOR_RESET);
+        *vente = 2; 
         return msg;
     }
     else if (msg->code == 10)
@@ -113,6 +114,17 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         {
             printf("%s[PERDU]%s J'ai perdu l'enchère.\n", COLOR_PINK, COLOR_RESET);
         }
+    }
+    else if (msg->code == 13)
+    {
+        // processus de consensus
+        int id = msg->id;
+        if (peer_list_remove(peers, id) < 0)
+        {
+            perror("peer_list_remove");
+            return NULL;
+        }
+        printf("%s[INFO]%s Le pair %u est parti.\n", COLOR_CYAN, COLOR_RESET, id);
     }
     return msg;
 }

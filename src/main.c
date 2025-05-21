@@ -27,6 +27,45 @@
 
 #define MAX_SALES 100
 
+int inputUser(int stdin_fd)
+{
+    char buf[256];
+    ssize_t n = read(stdin_fd, buf, sizeof(buf) - 1);
+    if (n > 0)
+    {
+        buf[n] = '\0'; // Assure une chaîne C
+        // Enlève le \n final si présent
+        char *newline = strchr(buf, '\n');
+        if (newline)
+            *newline = '\0';
+
+        if (strcmp(buf, "init vente") == 0)
+        {
+            return 1;
+        }
+        else if (strcmp(buf, "encherir") == 0)
+        {
+            return 2;
+        }
+        else if (strcmp(buf, "pairs") == 0)
+        {
+            // afficher la liste des pairs
+            return 3;
+        }
+        else if (strcmp(buf, "exit") == 0)
+        {
+            return 4;
+        }
+        else
+        {
+            printf("%s[ERREUR]%s Commande non reconnue. Essayez \"init vente\" ou \"encherir\".\n", COLOR_RED, COLOR_RESET);
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
 int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 {
     fd_set read_fds;
@@ -38,7 +77,6 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
     int vente = -1;
     message *msg = NULL;
     time_t last_enchere = 0;
-    int last_bidder = -1;
     Peer *me = peer_list_find(peers, peers->self_id);
     message *msg_copy = NULL;
 
@@ -65,11 +103,28 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
         if (FD_ISSET(stdin_fd, &read_fds))
         {
-            inputUser(stdin_fd, sales_list, &cmpt_sale, &vente, udp_sock, peers, &last_enchere);
+            int i = inputUser(stdin_fd);
+            if (i >= 1 && i <= 2)
+            {
+                inputUserSale(i, sales_list, &cmpt_sale, &vente, udp_sock, peers, &last_enchere);
+            }
+            else if (i == 4)
+            {
+                printf("%s[INFO]%s Je suis %u et je souhaite quitter l'enchère.\n", COLOR_CYAN, COLOR_RESET, peers->self_id);
+                message *m = quitter_enchere(peers->self_id);
+                int s = send_message_to_liaison_addr(udp_sock, m);
+                if (s < 0)
+                {
+                    perror("send udp");
+                    return -1;
+                }
+                // TODO : est ce que faut appeler le processus avant de sortir ou pas ?????
+                break;
+            }
         }
         if (FD_ISSET(udp_sock, &read_fds))
         {
-            if ((msg = handle_udp_message(udp_sock, peers, sales_list, &cmpt_sale)) == NULL)
+            if ((msg = handle_udp_message(udp_sock, peers, sales_list, &cmpt_sale, &vente)) == NULL)
             {
                 perror("udp_recv");
                 break;
@@ -90,21 +145,21 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
             if (vente == 2 && time(NULL) - last_enchere >= 30)
             {
-                alerte_fin_enchere(msg_copy, sales_list, udp_sock, &last_enchere,cmpt_sale);
+                alerte_fin_enchere(msg_copy, sales_list, udp_sock, &last_enchere, cmpt_sale);
                 vente = 3;
                 continue;
             }
 
             if (vente == 3 && time(NULL) - last_enchere >= 30)
             {
-                finalisation_enchere(msg_copy, sales_list, udp_sock, last_bidder,cmpt_sale);
+                finalisation_enchere(msg_copy, sales_list, udp_sock, cmpt_sale);
                 vente = -1;
                 continue;
             }
 
             if (vente == 2 && msg_copy != NULL)
             {
-                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, &last_bidder,cmpt_sale) < 0)
+                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, cmpt_sale) < 0)
                     break;
                 else
                     continue;
