@@ -37,7 +37,7 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
     // struct sockaddr_in6 adr_peer_p;
     // socklen_t size_adr_peer_p;
 
-    int *ids = malloc(total_Peer*sizeof(int));
+    int *ids = malloc((total_Peer-1)*sizeof(int));
 
     while (cmp_rep < total_Peer){
         memset(&recu,0,sizeof(recu));
@@ -52,13 +52,15 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
         }
         else{
             //verifier le message
+            printf("j'ai recu un message\n");
             // bool res = verifier_msg(&m_pair_Q,msg);
-            bool res = recu->code == 1 && strcmp(m_pair_Q->mess,recu->mess) && pas_encore_rep(ids,recu->id,total_Peer); //&& strcmp(m_pair_Q->sig,recu->sig)
+            bool res = recu->code == 1 && strcmp(m_pair_Q->mess,recu->mess) && pas_encore_rep(ids,recu->id,total_Peer-1); //&& strcmp(m_pair_Q->sig,recu->sig)
             if (res == true){
                 printf("cmp_rep++");
                 ids[cmp_rep] = recu->id;
                 cmp_rep++;
             }else{
+                printf("c'est pas le bon message\n");
                 continue;
             }
             // TODO si on recoit un mess concurrent ?? SECTION F

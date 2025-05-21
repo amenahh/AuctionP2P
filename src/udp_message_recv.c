@@ -89,7 +89,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
             printf("%s[INFO]%s De la part du paire n°%u pour la vente #%u au prix %u.\n", COLOR_CYAN, COLOR_RESET, msg->id, msg->numv, msg->prix);
         }
         if (peers->peers[0].id != sales_list->superviseur_id){ // si c pas le superviseur
-            printf("je vais envoyer le message au superviseur");
+            printf("je vais envoyer le message au superviseur pour le code 10 \n");
             char*sig=malloc(sizeof(char)*SIG_SIZE);
             memset(sig,0,strlen(sig));
             message *msg_peer = processus_consensus_mess1(peers->self_id,buffer,sig);
@@ -128,7 +128,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         }
 
         if (peers->peers[0].id != sales_list->superviseur_id){ // si c pas le superviseur
-            printf("je vais envoyer le message au superviseur");
+            printf("je vais envoyer le message au superviseur pour le code douze\n");
             char*sig=malloc(sizeof(char)*SIG_SIZE);
             memset(sig,0,strlen(sig));
             message *msg_peer = processus_consensus_mess1(peers->self_id,buffer,sig);
