@@ -56,7 +56,7 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
             //verifier le message
             printf("j'ai recu un message\n");
             // bool res = verifier_msg(&m_pair_Q,msg);
-            bool res = recu->code == 1 && memcmp(m_pair_Q->mess,recu->mess,m_pair_Q->lmess) && pas_encore_rep(ids,recu->id,total_Peer-1); //&& strcmp(m_pair_Q->sig,recu->sig)
+            bool res = recu->code == 1 && memcmp(m_pair_Q->mess,recu->mess,m_pair_Q->lmess)==0 && pas_encore_rep(ids,recu->id,total_Peer-1); //&& strcmp(m_pair_Q->sig,recu->sig)
             if (res == true){
                 printf("cmp_rep++");
                 ids[cmp_rep] = recu->id;
