@@ -27,7 +27,6 @@
 
 #define MAX_SALES 100
 
-
 int inputUser(int stdin_fd)
 {
     char buf[256];
@@ -125,7 +124,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
         }
         if (FD_ISSET(udp_sock, &read_fds))
         {
-            if ((msg = handle_udp_message(udp_sock, peers, sales_list, &cmpt_sale, &vente)) == NULL)
+            if ((msg = handle_udp_message(udp_sock, peers, sales_list, &cmpt_sale, &vente, &last_enchere)) == NULL)
             {
                 perror("udp_recv");
                 break;
@@ -146,6 +145,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
             if (vente == 2 && time(NULL) - last_enchere >= 30)
             {
+                // Envoie code 11
                 alerte_fin_enchere(msg_copy, sales_list, udp_sock, &last_enchere, cmpt_sale);
                 vente = 3;
                 continue;
@@ -153,6 +153,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
             if (vente == 3 && time(NULL) - last_enchere >= 30)
             {
+                // Envoie code 12
                 finalisation_enchere(msg_copy, sales_list, udp_sock, cmpt_sale);
                 vente = -1;
                 continue;
@@ -160,7 +161,8 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
             if (vente == 2 && msg_copy != NULL)
             {
-                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, cmpt_sale) < 0)
+                // Envoie code 10
+                if (verifier_enchere(msg_copy, sales_list, me->id, udp_sock, cmpt_sale, &last_enchere) < 0)
                     break;
                 else
                     continue;

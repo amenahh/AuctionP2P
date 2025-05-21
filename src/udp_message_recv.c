@@ -1,7 +1,12 @@
 #include "headers/network.h"
 #include "headers/peers.h"
+#include "headers/udp_message_recv.h"
 #include "headers/struct_mess.h"
+#include "headers/structs/sale.h"
+#include "headers/sales.h"
 #include "headers/structs/config.h"
+#include "headers/messages.h"
+#include "headers/structs/message.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,7 +20,7 @@
 #include "headers/structs/sale.h"
 #include "headers/utils.h"
 
-message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int *cmpt_sale, int* vente)
+message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int *cmpt_sale, int *vente, time_t *last_enchere)
 {
     message *msg = malloc(sizeof(message));
     initialize_message(msg);
@@ -31,10 +36,9 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
     int ready = select(udp_sock + 1, &fds, NULL, NULL, &tv);
     if (ready <= 0)
     {
-        return NULL; // Timeout or error
+        return NULL; // Timeout ou erreur
     }
 
-    // Buffer pour recevoir les données
     char buffer[MTU];
     int n = recvfrom(udp_sock, buffer, MTU, 0, (struct sockaddr *)&sender_addr, &addr_len);
     if (n < 0)
@@ -43,88 +47,123 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         return NULL;
     }
     printf("Reçu %d octets sur la socket UDP\n", n);
+
     int r = 0;
     msg = buf2struct(buffer, &r);
 
-    if (msg->code == 8) // init vente
+    switch (msg->code)
     {
-        printf("%s[INFO]%sInitialisation d'une vente.\n", COLOR_GREEN, COLOR_RESET);
-        printf("Vente initialier par : %u \n", msg->id);
-        printf("Numéro de la vente : %u \n", msg->numv);
-        printf("Prix de base : %u \n", msg->prix);
-        sale_init(&sales_list[*cmpt_sale], msg->numv, msg->prix, msg->id);
-        *cmpt_sale = *cmpt_sale + 1;
-    }
-    else if (msg->code == 3)
-    {
-        // JOIN_REQUEST_CODE
-        printf("Received join request from new peer\n");
-
-        message response = create_peer_info_response(
-            peers->self_id,
-            peers->peers[0].ip,
-            peers->peers[0].port);
-
-        if (send_message_udp_unicast(udp_sock, &response, &sender_addr) != 0)
-        {
-            fprintf(stderr, "Failed to send UDP response\n");
-        }
-    }
-    else if (msg->code == 9)
-    { // encherir
-        int i = find_sale(msg->numv, sales_list, *cmpt_sale);
-        if (msg->id == sales_list[i].superviseur_id)
-        {
-            printf("%s[ERREUR]%s le superviseur peut pas enchérir sur sa propre vente.\n", COLOR_RED, COLOR_RESET);
-        }
-        printf("%s[INFO]%s Offre d'enchère reçue.\n", COLOR_CYAN, COLOR_RESET);
-        *vente = 2; 
-        return msg;
-    }
-    else if (msg->code == 10)
-    { // message d'enchere envoyé par le superviseur
-        if (msg->id != peers->self_id)
-        {
-            printf("%s[SUCCÉS]%s Nouvelle enchère d'un pair.\n", COLOR_GREEN, COLOR_RESET);
-            printf("%s[INFO]%s De la part du paire n°%u pour la vente #%u au prix %u.\n", COLOR_CYAN, COLOR_RESET, msg->id, msg->numv, msg->prix);
-        }
-        int i = find_sale(msg->numv, sales_list, *cmpt_sale);
-        if (i < 0)
-        {
-            perror("find_sale");
-            return NULL;
-        }
-        // print_message(msg);
-        sale_update(&sales_list[i], msg->prix, msg->id);
-        printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur = %u\n",
-               COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
-    }
-    else if (msg->code == 11)
-    {
-        printf("%s[ANNONCE DE CLÔTURE]%s La vente #%u vas être clôturer dans 30 seconde. \n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
-    }
-    else if (msg->code == 12)
-    {
-        printf("%s[CLÔTURE]%s La vente #%u est clôturer. \n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
-        if (msg->id == peers->self_id)
-        {
-            printf("%s[GAGNER]%s Je suis le gagnant de l'enchère.\n", COLOR_YELLOW, COLOR_RESET);
-        }
-        else
-        {
-            printf("%s[PERDU]%s J'ai perdu l'enchère.\n", COLOR_PINK, COLOR_RESET);
-        }
-    }
-    else if (msg->code == 13)
-    {
-        // processus de consensus
-        int id = msg->id;
-        if (peer_list_remove(peers, id) < 0)
-        {
-            perror("peer_list_remove");
-            return NULL;
-        }
-        printf("%s[INFO]%s Le pair %u est parti.\n", COLOR_CYAN, COLOR_RESET, id);
+    case 3:
+        handle_join_request(udp_sock, peers, &sender_addr);
+        break;
+    case 8:
+        handle_sale_init(sales_list, cmpt_sale, msg);
+        break;
+    case 9:
+        if (handle_bid(peers, sales_list, vente, last_enchere, cmpt_sale, msg))
+            return msg;
+        break;
+    case 10:
+        handle_new_bid(peers, sales_list, cmpt_sale, msg);
+        break;
+    case 11:
+        handle_closure_announce(msg);
+        break;
+    case 12:
+        handle_closure(peers, msg);
+        break;
+    case 13:
+        handle_peer_departure(peers, msg);
+        break;
+    default:
+        printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
+        break;
     }
     return msg;
+}
+
+void handle_join_request(int udp_sock, PeerList *peers, struct sockaddr_in6 *sender_addr)
+{
+    printf("Demande de connexion reçue d'un nouveau pair\n");
+    message *response = rejoindre_enchere_mess3(
+        peers->self_id,
+        peers->peers[0].ip,
+        peers->peers[0].port);
+    if (send_message_udp_unicast(udp_sock, response, sender_addr) != 0)
+    {
+        fprintf(stderr, "Erreur lors de l'envoi de la réponse UDP\n");
+    }
+}
+
+void handle_sale_init(sale *sales_list, int *cmpt_sale, message *msg)
+{
+    printf("%s[INFO]%s Nouvelle vente initialisée.\n", COLOR_GREEN, COLOR_RESET);
+    printf("Vente lancée par : %u\n", msg->id);
+    printf("Numéro de vente : %u\n", msg->numv);
+    printf("Prix de départ : %u\n", msg->prix);
+    sale_init(&sales_list[*cmpt_sale], msg->numv, msg->prix, msg->id);
+    (*cmpt_sale)++;
+}
+
+int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enchere, int *cmpt_sale, message *msg)
+{
+    int i = find_sale(msg->numv, sales_list, *cmpt_sale);
+    if (msg->id == sales_list[i].superviseur_id)
+    {
+        printf("%s[ERREUR]%s Le superviseur ne peut pas enchérir sur sa propre vente.\n", COLOR_RED, COLOR_RESET);
+    }
+    if (peers->self_id == sales_list[i].superviseur_id)
+    {
+        *vente = 2;
+        *last_enchere = time(NULL);
+    }
+    printf("%s[INFO]%s Offre d'enchère reçue.\n", COLOR_CYAN, COLOR_RESET);
+    return 1;
+}
+
+void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *msg)
+{
+    if (msg->id != peers->self_id)
+    {
+        printf("%s[SUCCÈS]%s Nouvelle enchère reçue.\n", COLOR_GREEN, COLOR_RESET);
+        printf("%s[INFO]%s Pair n°%u pour la vente #%u au prix %u.\n", COLOR_CYAN, COLOR_RESET, msg->id, msg->numv, msg->prix);
+    }
+    int i = find_sale(msg->numv, sales_list, *cmpt_sale);
+    if (i < 0)
+    {
+        perror("find_sale");
+        return;
+    }
+    sale_update(&sales_list[i], msg->prix, msg->id);
+    printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur en tête = %u\n",
+           COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
+}
+
+void handle_closure_announce(message *msg)
+{
+    printf("%s[ANNONCE CLÔTURE]%s Vente #%u : clôture dans 30 secondes.\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
+}
+
+void handle_closure(PeerList *peers, message *msg)
+{
+    printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
+    if (msg->id == peers->self_id)
+    {
+        printf("%s[GAGNÉ]%s Vous avez remporté l'enchère !\n", COLOR_YELLOW, COLOR_RESET);
+    }
+    else
+    {
+        printf("%s[PERDU]%s Vous n'avez pas remporté l'enchère.\n", COLOR_PINK, COLOR_RESET);
+    }
+}
+
+void handle_peer_departure(PeerList *peers, message *msg)
+{
+    int id = msg->id;
+    if (peer_list_remove(peers, id) < 0)
+    {
+        perror("peer_list_remove");
+        return;
+    }
+    printf("%s[INFO]%s Le pair %u a quitté le réseau.\n", COLOR_CYAN, COLOR_RESET, id);
 }

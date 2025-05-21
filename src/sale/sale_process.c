@@ -20,34 +20,41 @@
 #include <errno.h>
 #include <time.h>
 
-// & faut que l'user rentre la chaîne "Init vente" (ou un truc comme ça)
-// Choix num vente : random (mais attention ca garantie pas l'unicité ) max = 4 294 967 295.
-// Concténation le numero random et cpt de peer
-// Ajouter à la structure peer le cpt pour savoir combien de vente il a initier
-// Ajouter à la strcuture un boolean pour savoir si le mec est superviseur ou pas
-//
-// Le superviseur supervise les validatiosn d'enchere et la fin de la vente
-// multidiffusion sur enchere (message de code 7) => fonction
-// & pareil faut attendre une entrée user avec numvente et prix
-// chaque pair enchere en diffusant un message sur enchere => fonction
-// Quand un pair diffuse une enchere (propose un prix sur une vente), le superviseur multidiffuse le même message avec un code différents
-// et le superviseur engage un processus de consensus
+static void demander_prix_numvente(uint32_t info[2])
+{
+    printf("%sEntrez un prix : %s", COLOR_GREEN, COLOR_RESET);
+    scanf("%u", &info[0]);
+    printf("%sEntrez le numéro de vente : %s", COLOR_GREEN, COLOR_RESET);
+    scanf("%u", &info[1]);
+}
+
+static void afficher_erreur_commande()
+{
+    printf("%s[ERREUR]%s Commande non reconnue. Essayez \"init vente\" ou \"encherir\".\n", COLOR_RED, COLOR_RESET);
+}
 
 int inputUserSale(int res, sale *sales_list, int *cmpt_sale, int *vente, int udp_sock, PeerList *peers, time_t *last_enchere)
 {
     switch (res)
     {
     case 1:
+    {
+        // J'initialise une vente
         printf("%s[INFO]%s Initialisation d'une vente...\n", COLOR_CYAN, COLOR_RESET);
         printf("Entrez un prix de base :\n");
         int prix;
         scanf("%u", &prix);
-        demarrer_vente(sales_list, cmpt_sale, vente, udp_sock, peers, last_enchere, prix);
-        printf("%s[Vente lancée]%s Vente #%u initialisée avec succès !\n", COLOR_GREEN, COLOR_RESET, sales_list[(*cmpt_sale) - 1].num_vente);
+        sale_start(udp_sock, peers, sales_list, cmpt_sale, prix);
+        *vente = 2;
+        *last_enchere = time(NULL);
+        printf("%s[SUCCÈS]%s Vente #%u initialisée avec succès !\n", COLOR_GREEN, COLOR_RESET, sales_list[(*cmpt_sale) - 1].num_vente);
         break;
+    }
     case 2:
+    {
+        // ENCHERIR
         uint32_t info[2] = {0};
-        prix_numvente(info);
+        demander_prix_numvente(info);
         if (encherir(info, udp_sock, peers, sales_list, *cmpt_sale) == NULL)
         {
             printf("%s[ERREUR]%s Impossible de placer l'enchère.\n", COLOR_RED, COLOR_RESET);
@@ -58,103 +65,68 @@ int inputUserSale(int res, sale *sales_list, int *cmpt_sale, int *vente, int udp
             printf("%s[SUCCÈS]%s Enchère envoyée !\n", COLOR_GREEN, COLOR_RESET);
         }
         break;
+    }
     default:
-        printf("%s[ERREUR]%s Commande non reconnue. Essayez \"init vente\" ou \"encherir\".\n", COLOR_RED, COLOR_RESET);
+        afficher_erreur_commande();
         break;
     }
-
     return 0;
-}
-
-void prix_numvente(uint32_t info[2])
-{
-    printf("%sEntrez un prix : %s", COLOR_GREEN, COLOR_RESET);
-    scanf("%u", &info[0]);
-    printf("%sEntrez le numero de vente : %s", COLOR_GREEN, COLOR_RESET);
-    scanf("%u", &info[1]);
 }
 
 int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int prixb)
 {
     Peer *super = peer_list_find(list, list->self_id);
-    super->cpt += 1; // Incrémente le compteur à chaque vente
+    super->cpt += 1;
     uint32_t numv = ((uint32_t)super->id << 16) | (super->cpt & 0xFFFF);
     super->vente_supervisee = numv;
-    uint32_t prix = prixb;
-    sale_init(&sale_list[*cmpt_sale], numv, prix, super->id);
-    *cmpt_sale = (*cmpt_sale) + 1;
-    message *m = initier_vente(super->id, numv, prix);
-    // ** DEBUG
-    // printf("Message à envoyer : \n");
-    // print_message(m);
-
+    sale_init(&sale_list[*cmpt_sale], numv, prixb, super->id);
+    (*cmpt_sale)++;
+    message *m = initier_vente(super->id, numv, prixb);
+    // Ici ca send le message de code 8
     int s = send_message_to_liaison_addr(udpsock, m);
-
     free_message(m);
     return s;
 }
 
 message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_list, int cmpt_sale)
 {
-    message *m = encherir_vente(list->self_id, info[1], info[0]);
-    // ** DEBUG
-    // printf("Message à envoyer : \n");
-    // print_message(m);
-    int i = -1;
-    if ((i = find_sale(info[1], sales_list, cmpt_sale)) >= 0 && (sale_is_active(sales_list[i]) == 1))
+    int i = find_sale(info[1], sales_list, cmpt_sale);
+    if (i < 0 || !sale_is_active(sales_list[i]))
     {
-        int s = send_message_to_liaison_addr(udp_sock, m);
-        if (s < 0)
-        {
-            perror("send udp");
-            return NULL;
-        }
-    }
-    else
-    {
-        printf("Vente annulée, finie ou inexistante\n");
+        printf("%s[ERREUR]%s Vente annulée, finie ou inexistante.\n", COLOR_RED, COLOR_RESET);
         return NULL;
     }
-
+    message *m = encherir_vente(list->self_id, info[1], info[0]);
+    // Ici ca send le message de code 9
+    int s = send_message_to_liaison_addr(udp_sock, m);
+    if (s < 0)
+    {
+        perror("send udp");
+        free_message(m);
+        return NULL;
+    }
     return m;
 }
 
-void demarrer_vente(sale *sales_list, int *cmpt_sale, int *vente, int udp_sock, PeerList *peers, time_t *last_enchere, int prix)
+int verifier_enchere(message *msg_copy, sale *sales_list, uint16_t me_id, int udp_sock, int cmpt_sale, time_t *last_enchere)
 {
-    sale_start(udp_sock, peers, sales_list, cmpt_sale, prix);
-    *vente = 2;
-    *last_enchere = time(NULL);
-    // ** DEBUG
-    // printf("DEBUG: Vente créée num_vente = %u\n", sale->num_vente);
-}
-
-int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int cmpt_sale)
-{
-    // ** DEBUG
-    // for (int j = 0; sales_list[j] != NULL; j++)
-    // {
-    //     printf("sales_list[%d]->num_vente = %u\n", j, sales_list[j]->num_vente);
-    // }
-    // printf("msg_copy->numv = %u\n", msg_copy->numv);
-    /* -------------------------------------------------------- */
     int i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
     if (i == -1)
     {
-        printf("Vente pas trouvé \n");
+        printf("%s[ERREUR]%s Vente non trouvée.\n", COLOR_RED, COLOR_RESET);
         return -1;
     }
-    else if (sales_list[i].superviseur_id == me_id && msg_copy->code == 9)
+    if (sales_list[i].superviseur_id == me_id && msg_copy->code == 9)
     {
-        if (sale_is_active(sales_list[i]) == 1 && (sales_list[i].prix_courant < msg_copy->prix))
+        if (sale_is_active(sales_list[i]) && (sales_list[i].prix_courant < msg_copy->prix))
         {
-            printf("%s[SUCCÈS]%s Nouvelle enchère acceptée pour la vente %u.\n", COLOR_GREEN, COLOR_RESET, msg_copy->numv);
+            printf("%s[SUCCÈS]%s Nouvelle enchère acceptée pour la vente #%u.\n", COLOR_GREEN, COLOR_RESET, msg_copy->numv);
             printf("%s[INFO]%s Prix : %u. Pair : %u.\n", COLOR_CYAN, COLOR_RESET, msg_copy->prix, msg_copy->id);
             encherir_superviseur(msg_copy);
-            //**  DEBUG
-            // print_message(msg_copy);
             sale_update(&sales_list[i], msg_copy->prix, msg_copy->id);
             printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur = %u\n",
                    COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
+            // send code 10 pour dire que le superviseur valide l'enchère
             int s = send_message_to_liaison_addr(udp_sock, msg_copy);
             if (s < 0)
             {
@@ -165,73 +137,56 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
         }
         else
         {
-            // TODO : faut envoyer le message code 15
-            printf("%s[REFUS]%s Enchère non acceptée : prix trop bas.\n", COLOR_RED, COLOR_RESET);
-            return 0;
+            // Faut send code 15
+            printf("%s[REFUS]%s Enchère refusée : prix trop bas ou vente inactive.\n", COLOR_RED, COLOR_RESET);
+            return -1;
         }
     }
-    // JE SUIS CENSé ENGAGER LE PROCESSUS DE CONSENSUS
+    return 0;
+}
+
+int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t *last_enchere, int cmpt_sale)
+{
+    int i = (msg_copy != NULL) ? find_sale(msg_copy->numv, sales_list, cmpt_sale) : 0;
+    if (i < 0)
+    {
+        printf("%s[ERREUR]%s Vente non trouvée.\n", COLOR_RED, COLOR_RESET);
+        return -1;
+    }
+    message *m = finalisation_mess1(sales_list[i].superviseur_id, sales_list[i].num_vente, sales_list[i].prix_courant);
+    // ca send code 11
+    int s = send_message_to_liaison_addr(udp_sock, m);
+    free_message(m);
+    if (s < 0)
+        return -1;
+    *last_enchere = time(NULL);
+    printf("%s[ALERTE]%s 30 secondes sans nouvelle enchère sur la vente #%u.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
     return 0;
 }
 
 void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale)
 {
-    int i = 0;
-
-    if (msg_copy != NULL)
-        i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
-
+    int i = (msg_copy != NULL) ? find_sale(msg_copy->numv, sales_list, cmpt_sale) : 0;
     if (i < 0 || !sale_is_active(sales_list[i]))
     {
-        printf("%s[ERREUR]%s Vente non trouvée ou déjà clôturer, impossible de clôturer.\n", COLOR_RED, COLOR_RESET);
+        printf("%s[ERREUR]%s Vente non trouvée ou déjà clôturée, impossible de clôturer.\n", COLOR_RED, COLOR_RESET);
         return;
     }
-    //^ message code 12 pour annnoncer la fermeture de la vente
-    uint16_t id;
-    if (sales_list[i].encherisseur_en_tete != 0)
-        id = sales_list[i].encherisseur_en_tete;
-    else
-        id = sales_list[i].superviseur_id;
+    uint16_t id = (sales_list[i].encherisseur_en_tete != 0) ? sales_list[i].encherisseur_en_tete : sales_list[i].superviseur_id;
     message *m = finalisation_mess2(id, sales_list[i].num_vente, sales_list[i].prix_courant);
-    printf("%s[ALERTE]%s Aucune enchère reçue depuis 60 secondes. Décompte...\n", COLOR_MAGENTA, COLOR_RESET);
-    for (int i = 3; i > 0; i--)
+    printf("%s[ALERTE]%s Aucune enchère reçue depuis 60 secondes. Décompte avant clôture...\n", COLOR_MAGENTA, COLOR_RESET);
+    for (int j = 3; j > 0; j--)
     {
-        printf("%d...\n", i);
+        printf("%d...\n", j);
         sleep(1);
     }
+    // ca send code 12
     int s = send_message_to_liaison_addr(udp_sock, m);
+    free_message(m);
     if (s < 0)
         return;
-
     sale_close(&sales_list[i]);
     printf("%s[INFO]%s Fin de la vente #%u, dernier prix : %u par %u.\n", COLOR_CYAN, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, id);
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
-
-    // PROCESSUS DE CONSENSUS
-}
-
-// ^ code 11 = id superviseur, numv, dernier prix
-int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t *last_enchere, int cmpt_sale)
-{
-    int i = 0;
-    if (msg_copy != NULL)
-    {
-        i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
-        if (i < 0)
-        {
-            printf("%s[ERREUR]%s Vente non trouvée.\n", COLOR_RED, COLOR_RESET);
-            return -1;
-        }
-    }
-    message *m = finalisation_mess1(sales_list[i].superviseur_id, sales_list[i].num_vente, sales_list[i].prix_courant);
-    int s = send_message_to_liaison_addr(udp_sock, m);
-    if (s < 0)
-    {
-        return -1;
-    }
-    *last_enchere = time(NULL);
-
-    printf("%s[ALERTE]%s 30 seconde sont passées sans nouvelles enchères sur la vente #%u.\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
-
-    return 0;
+    // Processus de consensus à implémenter ici si besoin
 }

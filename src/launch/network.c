@@ -266,12 +266,12 @@ int send_message_udp_unicast(int udp_sock, message *msg, struct sockaddr_in6 *de
     // printf("I am going to send a CODE 4 in UDP UNICAST to the person who just connected and this is the msg : \n");
     // print_message(*msg);
     char buffer[sizeof(message)];
-    struct2buf(msg, buffer); // Using your existing struct2buf function
+    int r = struct2buf(msg, buffer); // Using your existing struct2buf function
 
     // Send the message
     ssize_t bytes_sent = sendto(udp_sock,
                                 buffer,
-                                sizeof(buffer),
+                                r ,
                                 0,
                                 (struct sockaddr *)dest_addr,
                                 sizeof(struct sockaddr_in6));

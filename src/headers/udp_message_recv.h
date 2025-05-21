@@ -2,8 +2,15 @@
 #define UDP_MESSAGE_RECV_H
 
 #include "../headers/peers.h"
+#include "structs/sale.h"
 
+message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int *cmpt_sale, int *vente, time_t *last_enchere);
 
-message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int *cmpt_sale, int* vente);
-
+void handle_join_request(int udp_sock, PeerList *peers, struct sockaddr_in6 *sender_addr);
+void handle_sale_init(sale *sales_list, int *cmpt_sale, message *msg);
+int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enchere, int *cmpt_sale, message *msg);
+void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *msg);
+void handle_closure_announce(message *msg);
+void handle_closure(PeerList *peers, message *msg);
+void handle_peer_departure(PeerList *peers, message *msg);
 #endif

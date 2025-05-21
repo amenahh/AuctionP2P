@@ -13,16 +13,6 @@ message create_join_request()
     return m;
 }
 
-message create_peer_info_response(uint16_t id, uint8_t ip[16], uint16_t port)
-{
-    message m = {0};
-    m.code = 4; // PEER_INFO_CODE
-    m.id = id;
-    memcpy(m.ip, ip, 16);
-    m.port = port;
-    return m;
-}
-
 message create_peer_info_broadcast(uint16_t id, uint8_t ip[16], uint16_t port)
 {
     message msg = {0};

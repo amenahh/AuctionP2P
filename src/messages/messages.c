@@ -125,7 +125,7 @@ message *rejoindre_enchere_mess3(uint16_t id, uint8_t ip[16], uint16_t port)
     initialize_message(m);
     m->code = 4;
     m->id = id;
-    memcpy(m->ip, ip, sizeof(m->ip));
+    memcpy(m->ip, ip, 16);
     m->port = port;
 
     return m;
