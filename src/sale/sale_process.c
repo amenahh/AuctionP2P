@@ -149,7 +149,7 @@ message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_li
     return m;
 }
 
-int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int *last_bidder, int cmpt_sale)
+int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int *last_bidder, int cmpt_sale,int nombre_peer)
 {
     // ** DEBUG
     // for (int j = 0; sales_list[j] != NULL; j++)
@@ -177,18 +177,28 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
             printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur = %u\n",
                    COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
             
-            char buffer[1024];
-            int len = struct2buf(msg_copy, buffer);
-            if (len < 0)
-            {
-                return -1;
+            // char buffer[1024];
+            // int len = struct2buf(msg_copy, buffer);
+            // if (len < 0)
+            // {
+            //     return -1;
+            // }
+            // int s = send_message_to_liaison_addr(udp_sock, buffer,len);
+            // if (s < 0)
+            // {
+            //     perror("send udp");
+            //     return -1;
+            // }
+            
+            // JE SUIS CENSé ENGAGER LE PROCESSUS DE CONSENSUS
+            int c= consensus(udp_sock,msg_copy,nombre_peer);
+            if (c < 0){
+                printf("le consensus s'est mal passé rip\n");
             }
-            int s = send_message_to_liaison_addr(udp_sock, buffer,len);
-            if (s < 0)
-            {
-                perror("send udp");
-                return -1;
+            else{
+                printf("mais c carré tt ça le consensus passe gg\n");
             }
+
             *last_enchere = time(NULL);
             *last_bidder = msg_copy->id;
         }
@@ -199,7 +209,6 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
             return 0;
         }
     }
-    // JE SUIS CENSé ENGAGER LE PROCESSUS DE CONSENSUS
     return 0;
 }
 

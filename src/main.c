@@ -104,7 +104,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
             if (vente == 2 && msg_copy != NULL)
             {
-                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, &last_bidder,cmpt_sale) < 0)
+                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, &last_bidder,cmpt_sale,peers->count) < 0)
                     break;
                 else
                     continue;
