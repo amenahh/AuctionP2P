@@ -3,7 +3,6 @@
 
 #include "peers.h"
 #include "message.h"
-#include "join_enchere.h"
 #include "network.h"
 #include "messages.h"
 #include "peer.h"
