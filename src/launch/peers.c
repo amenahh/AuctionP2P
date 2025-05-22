@@ -147,39 +147,39 @@ void print_peer_list(const PeerList *list)
         return;
     }
 
-    printf("\n╔═════════════════════════════════════════════════════════╗\n");
-    printf("║                PEER LIST SUMMARY                        ║\n");
-    printf("╠═════════════════════════════════════════════════════════╣\n");
+    printf("\n╔═══════════════════════════════════════════════════════════════╗\n");
+    printf("║                PEER LIST SUMMARY                        \n");
+    printf("╠═══════════════════════════════════════════════════════════════╣\n");
 
     // Print self information
     char self_ip_str[INET6_ADDRSTRLEN];
     inet_ntop(AF_INET6, list->peers[0].ip, self_ip_str, sizeof(self_ip_str));
-    printf("║ Self ID: %-6" PRIu16 " %-15s:%-5" PRIu16 "          ║\n",
+    printf("║ Self ID: %-6" PRIu16 " %-15s:%-5" PRIu16 "          \n",
            list->self_id, self_ip_str, list->peers[0].port);
 
     char mcast_ip_str[INET6_ADDRSTRLEN];
     inet_ntop(AF_INET6, list->enchere_ip, mcast_ip_str, sizeof(mcast_ip_str));
-    printf("║ Multicast: %-39s:%-5" PRIu16 "║\n", mcast_ip_str, list->enchere_port);
+    printf("║ Multicast: %-39s:%-5" PRIu16 "\n", mcast_ip_str, list->enchere_port);
 
-    printf("╠═════════════════════════════════════════════════════════╣\n");
-    printf("║ Connected Peers: %-30zu         ║\n", list->count - 1); // Subtract self
+    printf("╠═══════════════════════════════════════════════════════════════╣\n");
+    printf("║ Connected Peers: %-30zu         \n", list->count - 1); // Subtract self
 
     if (list->count > 1)
     {
-        printf("╠═════════════════════════════════════════════════════════╣\n");
-        printf("║ %-4s %-36s %-5s       ║\n", "ID", "IPv6 Address", "    Port");
-        printf("╠═════════════════════════════════════════════════════════╣\n");
+        printf("╠═══════════════════════════════════════════════════════════════╣\n");
+        printf("║ %-4s %-36s %-5s       \n", "ID", "IPv6 Address", "    Port");
+        printf("╠═══════════════════════════════════════════════════════════════╣\n");
 
         for (size_t i = 1; i < list->count; i++)
         {
             char ip_str[INET6_ADDRSTRLEN];
             inet_ntop(AF_INET6, list->peers[i].ip, ip_str, sizeof(ip_str));
-            printf("║ %-4" PRIu16 " %-36s %-5" PRIu16 "      ║\n",
+            printf("║ %-4" PRIu16 " %-36s %-5" PRIu16 "      \n",
                    list->peers[i].id, ip_str, list->peers[i].port);
         }
     }
 
-    printf("╚═════════════════════════════════════════════════════════╝\n\n");
+    printf("╚═══════════════════════════════════════════════════════════════╝\n\n");
 }
 
 int peer_list_load(PeerList *peers, message **msg)

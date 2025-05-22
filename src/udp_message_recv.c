@@ -36,7 +36,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
     int ready = select(udp_sock + 1, &fds, NULL, NULL, &tv);
     if (ready <= 0)
     {
-        return NULL; // Timeout ou erreur
+        return NULL;
     }
 
     char buffer[MTU];
@@ -46,33 +46,38 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         perror("recvfrom failed");
         return NULL;
     }
-    printf("Reçu %d octets sur la socket UDP\n", n);
 
     int r = 0;
     msg = buf2struct(buffer, &r);
 
     switch (msg->code)
     {
+    case 2:
+        printf("%s[INFO]%s Message de consensus de code 2.\n", COLOR_CYAN, COLOR_RESET);
+        break;
     case 3:
         handle_join_request(udp_sock, peers, &sender_addr);
         break;
-    case 8: // Un pair a init une ventre
+    case 4:
+        printf("%s[INFO]%s Informations reçues du pair %u.\n", COLOR_CYAN, COLOR_RESET, msg->id);
+        break;
+    case 8:
         handle_sale_init(sales_list, cmpt_sale, msg);
         break;
-    case 9: // Un pair a enchéris
+    case 9:
         if (handle_bid(peers, sales_list, vente, last_enchere, cmpt_sale, msg))
             return msg;
         break;
-    case 10: // Le superviseur préviens que ya un pair qui a enchéri
+    case 10:
         handle_new_bid(peers, sales_list, cmpt_sale, msg, udp_sock, buffer, sender_addr);
         break;
-    case 11: // Annonce que l'enchère vas se clôturer
+    case 11:
         handle_closure_announce(msg);
         break;
-    case 12: // Cloture de l'enchère
-        handle_closure(peers, msg, buffer, sender_addr, udp_sock, sales_list);
+    case 12:
+        handle_closure(peers, msg, buffer, sender_addr, udp_sock, sales_list, *cmpt_sale);
         break;
-    case 13: // Un pair veut partir
+    case 13:
         handle_peer_departure(peers, msg);
         break;
     default:
@@ -84,7 +89,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
 
 void handle_join_request(int udp_sock, PeerList *peers, struct sockaddr_in6 *sender_addr)
 {
-    printf("%s[INFO]%s Demande de connexion reçue d'un nouveau pair\n", COLOR_CYAN, COLOR_RESET);
+    printf("%s[INFO]%s Nouvelle demande de connexion reçue.\n", COLOR_CYAN, COLOR_RESET);
     message *response = rejoindre_enchere_mess3(
         peers->self_id,
         peers->peers[0].ip,
@@ -97,10 +102,8 @@ void handle_join_request(int udp_sock, PeerList *peers, struct sockaddr_in6 *sen
 
 void handle_sale_init(sale *sales_list, int *cmpt_sale, message *msg)
 {
-    printf("%s[INFO]%s Nouvelle vente initialisée.\n", COLOR_CYAN, COLOR_RESET);
-    printf("    - Vente lancée par : %u\n", msg->id);
-    printf("    - Numéro de vente : %u\n", msg->numv);
-    printf("    - Prix de départ : %u\n", msg->prix);
+    printf("\n%s[INFO]%s Nouvelle vente initialisée par le pair %u\n", COLOR_CYAN, COLOR_RESET, msg->id);
+    printf("    → Vente #%u | Prix de départ : %u\n\n", msg->numv, msg->prix);
     sale_init(&sales_list[*cmpt_sale], msg->numv, msg->prix, msg->id);
     (*cmpt_sale)++;
 }
@@ -110,78 +113,70 @@ int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enche
     int i = find_sale(msg->numv, sales_list, *cmpt_sale);
     if (msg->id == sales_list[i].superviseur_id)
     {
-        printf("%s[ERREUR]%s Le superviseur ne peut pas enchérir sur sa propre vente.\n", COLOR_RED, COLOR_RESET);
+        printf("\n%s[ERREUR]%s Le superviseur ne peut pas enchérir sur sa propre vente.\n\n", COLOR_RED, COLOR_RESET);
     }
     if (peers->self_id == sales_list[i].superviseur_id)
     {
         *vente = 2;
         *last_enchere = time(NULL);
     }
-    printf("%s[INFO]%s Offre d'enchère reçue.\n", COLOR_CYAN, COLOR_RESET);
+    printf("\n%s[INFO]%s Offre d'enchère reçue\n", COLOR_CYAN, COLOR_RESET);
+    printf("    → Vente #%u | Offre : %u | Par pair : %u\n\n", msg->numv, msg->prix, msg->id);
     return 1;
 }
-
-// TODO: gérer les erreurs 
 
 void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *msg, int udp_sock, char *buffer, struct sockaddr_in6 sender_addr)
 {
     if (msg->id != peers->self_id)
     {
-        printf("%s[SUCCÈS]%s Nouvelle enchère reçue.\n", COLOR_GREEN, COLOR_RESET);
-        printf("%s[INFO]%s Pair n°%u pour la vente #%u au prix %u.\n", COLOR_CYAN, COLOR_RESET, msg->id, msg->numv, msg->prix);
+        printf("\n%s[SUCCÈS]%s Nouvelle enchère reçue\n", COLOR_GREEN, COLOR_RESET);
+        printf("    → Vente #%u | Offre : %u | Par pair : %u\n\n", msg->numv, msg->prix, msg->id);
     }
     if (peers->peers[0].id != sales_list->superviseur_id)
-    { // si c pas le superviseur
-        printf("je vais envoyer le message au superviseur pour le code 10 \n");
-        char *sig = malloc(sizeof(char) * SIG_SIZE);
-        memset(sig, 0, strlen(sig));
+    {
+        char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
-        int s = send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
-        if (s < 0)
-        {
-            perror("problème lors du send de la validation à envoyer au superviseur pour le code dix");
-            return;
-        }
+        send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
+        free(sig);
     }
     int i = find_sale(msg->numv, sales_list, *cmpt_sale);
-    if (i < 0)
+    if (i >= 0)
     {
-        perror("find_sale");
-        return;
+        sale_update(&sales_list[i], msg->prix, msg->id);
+        printf("%s[Mise à jour]%s Vente #%u\n", COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente);
+        printf("    → Prix courant : %u | Enchérisseur en tête : %u\n\n", sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
     }
-    sale_update(&sales_list[i], msg->prix, msg->id);
-    printf("%s[Mise à jour]%s Vente #%u : prix courant = %u, encherisseur en tête = %u\n",
-           COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente, sales_list[i].prix_courant, sales_list[i].encherisseur_en_tete);
 }
 
 void handle_closure_announce(message *msg)
 {
-    printf("%s[ANNONCE CLÔTURE]%s Vente #%u : clôture dans 30 secondes.\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
+    printf("\n%s[ANNONCE CLÔTURE]%s Vente #%u : clôture dans 30 secondes.\n\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
 }
 
-void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, sale* sales_list)
+void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, sale *sales_list, int cmpt)
 {
-    printf("%s[CLÔTURE]%s Vente #%u clôturée.\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
+    int i = find_sale(msg->numv, sales_list, cmpt);
+    if (i >= 0)
+    {
+        sale_close(&sales_list[i]);
+    }
+
     if (msg->id == peers->self_id)
     {
-        printf("%s[GAGNÉ]%s Vous avez remporté l'enchère !\n", COLOR_YELLOW, COLOR_RESET);
+        printf("\n%s[GAGNÉ]%s Félicitations ! Vous avez remporté l'enchère pour la vente #%u !\n", COLOR_YELLOW, COLOR_RESET, msg->numv);
     }
     else
     {
-        printf("%s[PERDU]%s Vous n'avez pas remporté l'enchère.\n", COLOR_PINK, COLOR_RESET);
+        printf("\n%s[PERDU]%s Vous n'avez pas remporté l'enchère pour la vente #%u.\n", COLOR_PINK, COLOR_RESET, msg->numv);
     }
+    printf("%s[CLÔTURE]%s Vente #%u clôturée.\n\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
+
     if (peers->peers[0].id != sales_list->superviseur_id)
-    { // si c pas le superviseur
-        printf("je vais envoyer le message au superviseur pour le code douze\n");
-        char *sig = malloc(sizeof(char) * SIG_SIZE);
-        memset(sig, 0, strlen(sig));
+    {
+        char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
-        int s = send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
-        if (s < 0)
-        {
-            perror("problème lors du send de la validation à envoyer au superviseur pour le code douze");
-            return;
-        }
+        send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
+        free(sig);
     }
 }
 

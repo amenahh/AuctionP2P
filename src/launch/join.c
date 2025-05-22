@@ -154,7 +154,7 @@ void handle_peer_list_sync(int tcp_sock, PeerList *peers)
         {
             memcpy(peers->enchere_ip, msg[0]->ip, 16);
             peers->enchere_port = msg[0]->port;
-            // print_peer_list(peers);
+            print_peer_list(peers);
         }
         else
         {
@@ -291,7 +291,7 @@ void handle_code6_message(message *msg, PeerList *peers)
     }
 
     printf("Updated peer list with new peer ID %d\n", msg->id);
-    // print_peer_list(peers);
+    print_peer_list(peers);
 }
 
 void handle_incoming_tcp(int tcp_sock, PeerList *peers)

@@ -29,11 +29,11 @@ int sale_is_active(sale v)
     return v.active;
 }
 
-int find_sale(uint32_t numv, sale *ss, int cmpt_sale)
+int find_sale(uint32_t num_vente, sale *sales_list, int cmpt_sale)
 {
     for (int i = 0; i < cmpt_sale; i++)
     {
-        if (ss[i].num_vente == numv && ss[i].active)
+        if (sales_list[i].num_vente == num_vente)
             return i;
     }
     return -1;

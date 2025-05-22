@@ -7,7 +7,7 @@ int inputUserSale(int res, sale *sales_list, int *cmpt_sale, int *vente, int udp
 int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int prixb);
 message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_list, int cmpt_sale);
 void prix_numvente(uint32_t info[2]);
-void demarrer_vente(sale *sales_list, int *cmpt_sale, int *vente, int udp_sock, PeerList *peers, time_t *last_enchere, int prix);
+void demander_prix_numvente(uint32_t info[2], sale * sales_list, int cmpt_sale);
 void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale, int nombre_peer);
 int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t *last_enchere, int cmpt_sale);
 
