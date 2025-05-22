@@ -5,3 +5,6 @@ struct_mess.dSYM/*
 sync.sh
 auction.dSYM/*
 .DS_Store
+build/*
+*.git
+auctionP2P
