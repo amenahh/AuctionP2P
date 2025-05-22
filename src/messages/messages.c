@@ -31,8 +31,11 @@ message *processus_consensus_mess1(uint16_t id, char *mess, char *sig)
 }
 
 // Message envoyé par le superviseur
+// message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig, Peer **peers_sig, uint16_t id_sup)
 message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
 {
+
+    printf("nb: %u\n", nb);
     if (nb == 0)
         return NULL;
 
@@ -55,7 +58,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     }
     initialize_message(msgs[0]);
     msgs[0]->code = 2;
-    msgs[0]->id = 65535; // ID du superviseur (variable globale?)
+    msgs[0]->id = 67; // ID du superviseur
     msgs[0]->nb = nb;
     msgs[0]->lmess = strlen(mess);
     msgs[0]->lsig = strlen(sig);
@@ -65,6 +68,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     // Signatures individuelles des pairs
     if (nb <= 3)
     {
+        printf("ya moins de 4 pairs\n");
         for (int i = 1; i <= nb; i++)
         {
             msgs[i] = signature_individuelle(i, "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm");
@@ -77,6 +81,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     }
     else
     {
+        printf("ya plus de 20\n");
         // TODO : à gérer plus tard > de 4 pairs
         msgs[0]->code = 20;
     }

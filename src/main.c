@@ -136,13 +136,13 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
 
         if (FD_ISSET(udp_sock, &write_fds))
         {
-            if (vente == 2 && time(NULL) - last_enchere >= 30)
+            if (vente == 2 && time(NULL) - last_enchere >= 5)
             {
                 alerte_fin_enchere(msg_copy, sales_list, udp_sock, &last_enchere, cmpt_sale);
                 vente = 3;
                 continue;
             }
-            if (vente == 3 && time(NULL) - last_enchere >= 30)
+            if (vente == 3 && time(NULL) - last_enchere >= 5)
             {
                 finalisation_enchere(msg_copy, sales_list, udp_sock, cmpt_sale, peers->count);
                 vente = -1;

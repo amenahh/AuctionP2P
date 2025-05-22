@@ -69,6 +69,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
             return msg;
         break;
     case 10:
+        printf("MESSAGE DE CODE 10 RECU\n");
         handle_new_bid(peers, sales_list, cmpt_sale, msg, udp_sock, buffer, sender_addr);
         break;
     case 11:
@@ -107,13 +108,16 @@ void handle_sale_init(sale *sales_list, int *cmpt_sale, message *msg)
     sale_init(&sales_list[*cmpt_sale], msg->numv, msg->prix, msg->id);
     (*cmpt_sale)++;
 }
-
+// CODE 9
 int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enchere, int *cmpt_sale, message *msg)
 {
     int i = find_sale(msg->numv, sales_list, *cmpt_sale);
     if (msg->id == sales_list[i].superviseur_id)
     {
         printf("\n%s[ERREUR]%s Le superviseur ne peut pas enchérir sur sa propre vente.\n\n", COLOR_RED, COLOR_RESET);
+    }
+    if (peers->peers[0].vente_supervisee != 0 && peers->self_id != sales_list[i].superviseur_id)
+    {
     }
     if (peers->self_id == sales_list[i].superviseur_id)
     {
@@ -125,21 +129,32 @@ int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enche
     return 1;
 }
 
+// RECEPTION CODE 10
 void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *msg, int udp_sock, char *buffer, struct sockaddr_in6 sender_addr)
 {
+    printf("JE SUIS handle_new_bid\n ");
     if (msg->id != peers->self_id)
     {
         printf("\n%s[SUCCÈS]%s Nouvelle enchère reçue\n", COLOR_GREEN, COLOR_RESET);
         printf("    → Vente #%u | Offre : %u | Par pair : %u\n\n", msg->numv, msg->prix, msg->id);
     }
-    if (peers->peers[0].id != sales_list->superviseur_id)
+    int i = find_sale(msg->numv, sales_list, *cmpt_sale);
+    if (i < 0)
+    {
+        return;
+    }
+    if (peers->peers[0].id != sales_list[i].superviseur_id)
     {
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
+
         free(sig);
     }
-    int i = find_sale(msg->numv, sales_list, *cmpt_sale);
+    else
+    {
+        printf("JE SUIS SUPERVISEUR\n");
+    }
     if (i >= 0)
     {
         sale_update(&sales_list[i], msg->prix, msg->id);
@@ -171,7 +186,7 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
     }
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
 
-    if (peers->peers[0].id != sales_list->superviseur_id)
+    if (peers->peers[0].id != sales_list[i].superviseur_id)
     {
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
