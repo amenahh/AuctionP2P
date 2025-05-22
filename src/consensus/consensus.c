@@ -59,7 +59,7 @@ int consensus(int udp_sock,message *m_pair_Q,int total_Peer){
             bool res = recu->code == 1 && memcmp(m_pair_Q->mess,recu->mess,m_pair_Q->lmess)== 0 && pas_encore_rep(ids,recu->id,total_Peer-1); //&& strcmp(m_pair_Q->sig,recu->sig)
             if (res == true){
                 // printf("cmp_rep++");
-                pritnf("message reçu pour recu->id = %d",recu->id);
+                printf("message reçu pour recu->id = %d",recu->id);
                 ids[cmp_rep] = recu->id;
                 cmp_rep++;
             }else{
