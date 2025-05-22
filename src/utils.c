@@ -9,3 +9,4 @@ const char *COLOR_MAGENTA = "\033[0;35m";
 const char *COLOR_RESET  = "\033[0m";
 const char *COLOR_YELLOW = "\033[0;33m";
 const char *COLOR_PINK = "\033[1;35m";
+const char *COLOR_LIGHTGREEN = "\033[1;32m";

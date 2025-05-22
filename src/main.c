@@ -158,8 +158,10 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
         }
     }
 
-    if (msg) free(msg);
-    if (msg_copy) free(msg_copy);
+    if (msg)
+        free(msg);
+    if (msg_copy)
+        free(msg_copy);
 
     return 0;
 }

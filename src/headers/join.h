@@ -12,7 +12,6 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer);
 PeerList *receive_peer_candidates(int udp_sock);
 void handle_peer_list_sync(int tcp_sock, PeerList *peers);
 int join_existing_network(PeerList *peers, int udp_sock);
-message create_peer_list(PeerList *peers, uint8_t enchere_ip[16], uint16_t enchere_port);
 void handle_code6_message(message *msg, PeerList *peers);
 void handle_incoming_tcp(int tcp_sock, PeerList *peers);
 void send_peer_list(int sock, PeerList *peers);
