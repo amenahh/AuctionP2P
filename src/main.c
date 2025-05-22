@@ -8,6 +8,7 @@
 #include "headers/join.h"
 #include "headers/sales.h"
 #include "headers/utils.h"
+#include "headers/consensus.h"
 
 #include <sys/select.h>
 #include <stdio.h>
