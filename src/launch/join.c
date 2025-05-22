@@ -72,13 +72,16 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer)
         return -1;
     }
 
-    message *confirm_msg = NULL;
-    if (receive_message_tcp(tcp_sock, &confirm_msg, JOIN_TIMEOUT) <= 0)
+    char buffer[MTU];
+    int n = receive_message_tcp(tcp_sock, buffer, JOIN_TIMEOUT);
+    if (n <= 0)
     {
         perror("Failed to receive ID confirmation");
         close_socket(tcp_sock);
         return -1;
     }
+
+    message *confirm_msg = buf2struct(buf, &n);
 
     if (confirm_msg->code == 51)
     { // ID_CHANGED_CODE
@@ -124,42 +127,45 @@ PeerList *receive_peer_candidates(int udp_sock)
 Gere la reception du CODE 7 (prend la liste des pairs envoye avec leurs infos et l'ajoute a sa liste perso) */
 void handle_peer_list_sync(int tcp_sock, PeerList *peers)
 {
-    message *msg = NULL;
     // TODO : MODIFIER POUR RECEVOIR LE MESSAGE ** DE CODE 7
-    ssize_t n = receive_message_tcp(tcp_sock, &msg, JOIN_TIMEOUT);
-
-    if (n > 0 && msg->code == 7)
+    char buf[MTU];
+    int n = receive_message_tcp(tcp_sock, buf, JOIN_TIMEOUT);
+    if (n <= 0)
     {
-        printf("RECEIVED CODE 7 - Message size: %d\n", msg->lmess);
+        printf("Connection closed by peer (no CODE 7 received)\n");
+        close_socket(tcp_sock);
+        return;
+    }
+    size_t count = 0;
+    message **msg = buf2structs(buf, &count, n);
+
+    if (count > 0 && msg[0]->code == 7)
+    {
+        printf("RECEIVED CODE 7 - Message size: %d\n", n);
 
         // Debug: print received message structure
         // printf("Message details:\n");
-        // printf("  Code: %d\n", msg.code);
-        // printf("  ID: %d\n", msg.id);
-        // printf("  NB: %d\n", msg.nb);
-        // printf("  Port: %d\n", msg.port);
+        // printf("  Code: %u\n", msg[0]->code);
+        // printf("  ID: %u\n", msg[0]->id);
+        // printf("  NB: %u\n", msg[0]->nb);
+        // printf("  Port: %u\n", msg[0]->port);
 
         if (peer_list_load(peers, msg) == 0)
         {
-            memcpy(peers->enchere_ip, msg->ip, 16);
-            peers->enchere_port = msg->port;
-            print_peer_list(peers);
+            memcpy(peers->enchere_ip, msg[0]->ip, 16);
+            peers->enchere_port = msg[0]->port;
+            // print_peer_list(peers);
         }
         else
         {
             fprintf(stderr, "Failed to load peer list\n");
         }
     }
-    else if (n == 0)
-    {
-        printf("Connection closed by peer (no CODE 7 received)\n");
-    }
     else
     {
         perror("Failed to receive peer list (CODE 7)");
     }
-    // shutdown(tcp_sock, SHUT_RDWR);
-    free_message(msg);
+    free_messages(msg, count);
     close_socket(tcp_sock);
 }
 
@@ -285,7 +291,7 @@ void handle_code6_message(message *msg, PeerList *peers)
     }
 
     printf("Updated peer list with new peer ID %d\n", msg->id);
-    print_peer_list(peers);
+    // print_peer_list(peers);
 }
 
 void handle_incoming_tcp(int tcp_sock, PeerList *peers)
@@ -296,13 +302,15 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers)
         perror("Failed to accept TCP connection");
         return;
     }
-
-    message *request = NULL;
-    if (receive_message_tcp(client_sock, &request, -1) <= 0)
+    char buf[MTU];
+    int n = receive_message_tcp(client_sock, buf, -1);
+    if (n <= 0)
     {
         close_socket(client_sock);
         return;
     }
+
+    message *request = buf2struct(buf, &n);
 
     switch (request->code)
     {
@@ -399,11 +407,26 @@ void send_peer_list(int sock, PeerList *peers)
 {
     char buf[MTU];
     printf("SENDING CODE 7\n");
+    // On envoie peers->count + 1 messages (header + chaque pair)
     message **response = rejoindre_enchere_mess6(peers);
-    int r = structs2buf(response, peers->count, buf);
-    send_message(sock, r, buf);
-    printf("Peer list sent (count: %ld)\n", peers->count);
+    int r = structs2buf(response, peers->count + 1, buf);
+    if (r <= 0)
+    {
+        perror("[ERREUR] structs2buf");
+        free_messages(response, peers->count + 1);
+        return;
+    }
+    ssize_t s = send_message(sock, r, buf);
+    if (s <= 0)
+    {
+        perror("[ERREUR] sendmessage");
+        free_messages(response, peers->count + 1);
+        return;
+    }
+    printf("Peer list sent (count: %zu)\n", peers->count);
     print_peer_list(peers);
+    free_messages(response, peers->count + 1);
+    sleep(1);
 }
 
 /******************************************************************************************************

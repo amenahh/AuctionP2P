@@ -140,7 +140,7 @@ void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *
         if (s < 0)
         {
             perror("problème lors du send de la validation à envoyer au superviseur pour le code dix");
-            return NULL;
+            return;
         }
     }
     int i = find_sale(msg->numv, sales_list, *cmpt_sale);

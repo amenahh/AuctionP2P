@@ -47,7 +47,7 @@ int structs2buf(message **msgs, int count, char *buffer);
  * @param lenbuffer taille du buffer
  * @return Tableau de structures message (alloué avec un malloc)
  */
-message **buf2structs(char *buffer, int *count, int lenbuffer);
+message **buf2structs(char *buffer, size_t *count, size_t lenbuffer);
 
 void free_messages(message **msgs, int count);
 void free_message(message *m);

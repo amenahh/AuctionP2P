@@ -316,7 +316,7 @@ int receive_message_udp_and_extract_adr(int sock, message **msg, struct sockaddr
 }
 
 // TODO : retourner le buffer
-int receive_message_tcp(int sock, message **msg, int timeout_sec)
+int receive_message_tcp(int sock, char *buf, int timeout_sec)
 {
     // printf("Inside the received_message_tcp method\n");
     fd_set fds;
@@ -331,19 +331,16 @@ int receive_message_tcp(int sock, message **msg, int timeout_sec)
         printf("We have a timeout or an error\n");
         return ready; // Timeout or error
     }
-    char buffer[MTU];
-    ssize_t len = recv(sock, buffer, sizeof(buffer), 0);
+    // TODO : faire une boucle de lecture
+    int len = recv(sock, buf, MTU, 0);
     if (len <= 0)
     {
         // printf("IT IS -1\n");
         perror("tcp recv");
-        return -1; // Error or connection closed
+        return 0; // Error or connection closed
     }
 
-    int n = 0;
-    *msg = buf2struct(buffer, &n);
-    // print_message(msg);
-    return 1;
+    return len;
 }
 
 void close_socket(int sock)

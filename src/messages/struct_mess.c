@@ -6,9 +6,6 @@
 
 #include "../headers/struct_mess.h"
 
-
-
-
 int struct2buf(message *m, char *buf)
 {
     if (buf == NULL)
@@ -229,11 +226,11 @@ int structs2buf(message **msgs, int count, char *buffer)
     return total_size;
 }
 
-message **buf2structs(char *buffer, int *count, int lenbuffer)
+message **buf2structs(char *buffer, size_t *count, size_t lenbuffer)
 {
     *count = 0;
-    int index = 0;
-    int capacity = 4; // Capacité initiale
+    size_t index = 0;
+    size_t capacity = 4; // Capacité initiale
 
     message **msgs = malloc(capacity * sizeof(message *));
     if (!msgs)
@@ -260,7 +257,7 @@ message **buf2structs(char *buffer, int *count, int lenbuffer)
         // Vérifier si la désérialisation a fonctionné
         if (msgs[*count] == NULL || read <= 0)
         {
-            fprintf(stderr, "Erreur de désérialisation à l'index %d\n", index);
+            fprintf(stderr, "Erreur de désérialisation à l'index %ld\n", index);
             break;
         }
 

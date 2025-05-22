@@ -202,9 +202,15 @@ message *rejoindre_enchere_mess5(uint16_t id, uint8_t ip[16], uint16_t port, cha
 // TODO : peut etre donner direct a la fonction le tableau des paires ( à gamberger )
 message **rejoindre_enchere_mess6(PeerList *peers)
 {
-    message **msgs = malloc(sizeof(message *) * (peers->count));
+    if (!peers || peers->count == 0)
+        return NULL;
+
+    // On alloue peers->count + 1 pour le message principal + chaque pair
+    message **msgs = malloc(sizeof(message *) * (peers->count + 1));
     if (!msgs)
         return NULL;
+
+    // Header (infos globales)
     msgs[0] = malloc(sizeof(message));
     if (!msgs[0])
     {
@@ -217,13 +223,17 @@ message **rejoindre_enchere_mess6(PeerList *peers)
     msgs[0]->port = peers->enchere_port;
     msgs[0]->nb = peers->count;
 
-    // ICI RECHECK LA CONDTION DE LA BOUCLE
-    for (size_t i = 1; i < peers->count; i++)
+    // Remplir les messages pour chaque pair à partir de l'index 1
+    for (size_t i = 0; i < peers->count; i++)
     {
-        msgs[i] = suffixe_info(peers->peers[i].id, peers->peers[i].ip, peers->peers[i].port, peers->peers[i].public_key);
-        if (!msgs[i])
+        msgs[i + 1] = suffixe_info(
+            peers->peers[i].id,
+            peers->peers[i].ip,
+            peers->peers[i].port,
+            peers->peers[i].public_key);
+        if (!msgs[i + 1])
         {
-            free_messages(msgs, i);
+            free_messages(msgs, i + 1);
             return NULL;
         }
     }
