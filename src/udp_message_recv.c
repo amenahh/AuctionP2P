@@ -111,14 +111,19 @@ void handle_sale_init(sale *sales_list, int *cmpt_sale, message *msg)
 // CODE 9
 int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enchere, int *cmpt_sale, message *msg)
 {
+    if (*cmpt_sale == 0)
+    {
+        sale_init(&sales_list[*cmpt_sale], msg->numv, msg->prix, 0);
+        *cmpt_sale = *cmpt_sale + 1;
+    }
     int i = find_sale(msg->numv, sales_list, *cmpt_sale);
+
     if (msg->id == sales_list[i].superviseur_id)
     {
         printf("\n%s[ERREUR]%s Le superviseur ne peut pas enchérir sur sa propre vente.\n\n", COLOR_RED, COLOR_RESET);
     }
-    if (peers->peers[0].vente_supervisee != 0 && peers->self_id != sales_list[i].superviseur_id)
-    {
-    }
+    // Verifier que la liste de vente est vide et si c'est le cas
+
     if (peers->self_id == sales_list[i].superviseur_id)
     {
         *vente = 2;
@@ -132,7 +137,11 @@ int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enche
 // RECEPTION CODE 10
 void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *msg, int udp_sock, char *buffer, struct sockaddr_in6 sender_addr)
 {
-    printf("JE SUIS handle_new_bid\n ");
+    if (*cmpt_sale == 0)
+    {
+        sale_init(&sales_list[*cmpt_sale], msg->numv, msg->prix, 0);
+        *cmpt_sale = *cmpt_sale + 1;
+    }
     if (msg->id != peers->self_id)
     {
         printf("\n%s[SUCCÈS]%s Nouvelle enchère reçue\n", COLOR_GREEN, COLOR_RESET);
@@ -150,10 +159,6 @@ void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
 
         free(sig);
-    }
-    else
-    {
-        printf("JE SUIS SUPERVISEUR\n");
     }
     if (i >= 0)
     {
