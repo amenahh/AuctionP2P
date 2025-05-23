@@ -363,16 +363,20 @@ message *disparition_superviseur(uint16_t id, uint32_t numv)
     return m;
 }
 // TODO : soit lui donner en arg un tableau avec les id des disparus soit le tableau est une var globale
-message *disparition_pair(uint16_t id, uint16_t nb)
+message **disparition_pair(uint16_t id, uint16_t nb,Peer *disparus,int *cmp)
 {
-    message *m = malloc(sizeof(message));
+    message **m = malloc(sizeof(message)*(*cmp+1));
     if (!m)
         return NULL;
-    initialize_message(m);
-    m->code = 18;
-    m->id = id;
-    m->nb = nb;
+    initialize_message(m[0]);
+    m[0]->code = 18;
+    m[0]->id = id;
+    m[0]->nb = nb;
 
+    for (int i = 0;i < *cmp;i++){
+        // initialize_message(m[i]);
+        m[i+1]->id=disparus[i].id;
+    }
     // TODO : faire une concaténation
     return m;
 }

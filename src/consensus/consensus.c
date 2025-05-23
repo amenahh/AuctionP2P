@@ -4,6 +4,7 @@
 #include "../headers/structs/config.h"
 // #define MAX 1024
 #include <peer.h>
+#include <peers.h>
 #include <network.h>
 #include <stdbool.h>
 #include <string.h>
@@ -23,7 +24,6 @@ bool pas_encore_rep(int *tab, int id, ssize_t size)
     printf("dans pas encore rep c'est true\n");
     return true;
 }
-
 
 bool update_reponse(message *m_superviseur,message *recu,Peer *ont_rep,int *rep_cmp){
     bool condition = recu->code == 1 && memcmp(m_superviseur->mess, recu->mess, m_superviseur->lmess) == 0 ;
@@ -86,7 +86,30 @@ void section_g(int udp_sock,Peer *doit_rep,int pas_rep_cmp,Peer *ont_rep,int *re
         }
     }
 }
+int consensus(int udp_sock, message *m_pair_Q, int total_Peer,PeerList *peers);
 
+int disparition_peer_lambda(int udp_sock,int id_sup,Peer *disparus,int *dispa_cmp,int total_peer,PeerList *peers){
+    
+    message **m = disparition_pair(id_sup,*dispa_cmp,disparus,dispa_cmp);
+    char buffer[MTU];
+    int c = *dispa_cmp+1;
+    int len = structs2buf(m,c,buffer);
+    if (len < 0){
+        return -1;
+    }
+    // ssize_t s = send_message_udp_multicast(udp_sock,buffer,len,ENCHERE_IP,ENCHERE_PORT);
+    int rep_attendu = total_peer - *dispa_cmp;
+    int cc = consensus(udp_sock,m,rep_attendu,peers);
+    if (cc < 0){
+        //TODO
+    }
+    else{
+        for (int i = 0; i<*dispa_cmp;i++){
+            peer_list_remove(peers,disparus[i].id);
+        }
+    }
+    return cc;
+}
 //// besoin de Peer P
 int consensus(int udp_sock, message *m_pair_Q, int total_Peer,PeerList *peers)
 {
@@ -98,7 +121,7 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer,PeerList *peers)
     printf("j'attends la rép de %d pairs\n", total_Peer - 1);
     // printf("m->code = %d\n",m_pair_Q->code);
     // Convert message to buffer
-    char buffer[1024];
+    char buffer[MTU];
     int len = struct2buf(m_pair_Q, buffer);
     if (len < 0)
     {
@@ -142,6 +165,9 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer,PeerList *peers)
             for (int i = 0; i < *rep_peer; i++){
                 ids[*cmp_rep] = ont_rep[i].id;
                 *cmp_rep=*cmp_rep+1;
+            }
+            if (*dispa_cmp > 0){ //TODO pas le fr la mais bn
+                disparition_peer_lambda(udp_sock,m_pair_Q->id,disparu,dispa_cmp,total_Peer,peers);
             }
         }
         else if (r == -1)

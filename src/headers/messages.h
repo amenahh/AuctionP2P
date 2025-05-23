@@ -270,5 +270,5 @@ message *disparition_superviseur(uint16_t id, uint32_t numv);
  * @warning malloc effectué ici donc faut free.
  * @return la structure formant le message à envoyé
  */
-message *disparition_pair(uint16_t id, uint16_t nb);
-#endif
+message **disparition_pair(uint16_t id, uint16_t nb,Peer *disparus,int *cmp);
+ #endif
