@@ -12,5 +12,6 @@ int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enche
 void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *msg, int udp_sock, char *buffer, struct sockaddr_in6 sender_addr);
 void handle_closure_announce(message *msg);
 void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, sale *sales_list, int cmpt);
-void handle_peer_departure(PeerList *peers, message *msg);
+// void handle_peer_departure(PeerList *peers, message *msg);
+void handle_peer_departure(PeerList *peers, message *msg,char *buffer,sale *sales_list,struct sockaddr_in6 sender_addr,int udp_sock,int *cmpt_sale);
 #endif

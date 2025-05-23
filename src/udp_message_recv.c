@@ -79,7 +79,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         handle_closure(peers, msg, buffer, sender_addr, udp_sock, sales_list, *cmpt_sale);
         break;
     case 13:
-        handle_peer_departure(peers, msg);
+        handle_peer_departure(peers, msg,buffer,sales_list,sender_addr,udp_sock,cmpt_sale);
         break;
     default:
         printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
@@ -193,6 +193,7 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
 
     if (peers->peers[0].id != sales_list[i].superviseur_id)
     {
+        printf("chui bien ici je vais send\n");
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
@@ -200,13 +201,29 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
     }
 }
 
-void handle_peer_departure(PeerList *peers, message *msg)
+void handle_peer_departure(PeerList *peers, message *msg,char *buffer,sale *sales_list,struct sockaddr_in6 sender_addr,int udp_sock,int *cmpt_sale)
 {
+    printf("handle_peer_departure\n");
     int id = msg->id;
-    if (peer_list_remove(peers, id) < 0)
+    // if (peer_list_remove(peers, id) < 0)
+    // {
+    //     perror("peer_list_remove");
+    //     return;
+    // }
+    int i = find_sale(msg->numv, sales_list, *cmpt_sale);
+    if (i < 0)
     {
-        perror("peer_list_remove");
+        printf("chui inf à 0\n");
         return;
     }
+    if (peers->peers[0].id != sales_list[i].superviseur_id)
+    {
+        printf("je vais send au superviseur\n");
+        char *sig = calloc(SIG_SIZE, sizeof(char));
+        message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
+        send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
+        free(sig);
+    }
     printf("%s[INFO]%s Le pair %u a quitté le réseau.\n", COLOR_CYAN, COLOR_RESET, id);
+    peers->count=peers->count-1;
 }

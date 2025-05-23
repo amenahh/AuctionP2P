@@ -28,6 +28,8 @@ bool pas_encore_rep(int *tab, int id, ssize_t size)
 int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
 {
     printf("Je suis dans le consensus et y'a %d pairs \n", total_Peer);
+    printf("j'attends la rép de %d pairs\n",total_Peer-1);
+    // printf("m->code = %d\n",m_pair_Q->code);
     // Convert message to buffer
     char buffer[1024];
     int len = struct2buf(m_pair_Q, buffer);
@@ -36,15 +38,24 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
         return -1;
     }
     ssize_t s = send_message_to_liaison_addr(udp_sock, buffer, len);
+    // if (s < 0){
+    //     printf("ça c mal send\n");
+    // }
+    // else{
+        // printf("ça s'est bien send\n");
+    // }
     int cmp_rep = 0;
     message *recu;
     // struct sockaddr_in6 adr_peer_p;
     // socklen_t size_adr_peer_p;
 
+    // printf("j'ai envoyé mon message\n");
     int *ids = malloc((total_Peer - 1) * sizeof(int));
-
+    // printf("cmp_rep = %d\n",cmp_rep);
+    // printf("total_peer = %d\n",total_Peer);
     while (cmp_rep < total_Peer-1)
     {
+        printf("dans le while\n");
         memset(&recu, 0, sizeof(recu));
         // int r = reveice_message_udp_and_extract_adr(udp_sock,&receive_message_tcp,&size_adr_peer_p,5);
         int r = receive_message_udp_and_extract_adr(udp_sock, &recu, NULL, NULL, 5);
@@ -54,6 +65,7 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
         }
         else if (r == -1)
         {
+            // printf("j'ai rien recu\n");
             // TODO JSP encore
             continue;
         }
