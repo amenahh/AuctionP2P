@@ -27,6 +27,9 @@ bool pas_encore_rep(int *tab, int id, ssize_t size)
 //? besoin de Peer P
 int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
 {
+    if (total_Peer == 1){
+        return 0;
+    }
     printf("Je suis dans le consensus et y'a %d pairs \n", total_Peer);
     printf("j'attends la rép de %d pairs\n",total_Peer-1);
     // printf("m->code = %d\n",m_pair_Q->code);
@@ -89,6 +92,7 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
                 printf("m_pair_Q mess = %s et recu->mess = %s\n", m_pair_Q->mess, recu->mess);
                 printf("m_pair_Q->l_mess = %d et recu->l_mess = %d\n", m_pair_Q->lmess, recu->lmess);
                 continue;
+                //TODO SECTION G
             }
             // TODO si on recoit un mess concurrent ?? SECTION F
         }

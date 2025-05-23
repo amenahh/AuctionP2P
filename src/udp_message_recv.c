@@ -79,7 +79,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         handle_closure(peers, msg, buffer, sender_addr, udp_sock, sales_list, *cmpt_sale);
         break;
     case 13:
-        handle_peer_departure(peers, msg,buffer,sales_list,sender_addr,udp_sock,cmpt_sale);
+        handle_peer_departure(peers, msg,buffer,sender_addr,udp_sock);
         break;
     default:
         printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
@@ -201,22 +201,16 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
     }
 }
 
-void handle_peer_departure(PeerList *peers, message *msg,char *buffer,sale *sales_list,struct sockaddr_in6 sender_addr,int udp_sock,int *cmpt_sale)
+void handle_peer_departure(PeerList *peers, message *msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock)
 {
     printf("handle_peer_departure\n");
     int id = msg->id;
-    // if (peer_list_remove(peers, id) < 0)
-    // {
-    //     perror("peer_list_remove");
-    //     return;
-    // }
-    int i = find_sale(msg->numv, sales_list, *cmpt_sale);
-    if (i < 0)
+    if (peer_list_remove(peers, id) < 0)
     {
-        printf("chui inf à 0\n");
+        perror("peer_list_remove");
         return;
     }
-    if (peers->peers[0].id != sales_list[i].superviseur_id)
+    if (peers->peers[0].id != msg->id)
     {
         printf("je vais send au superviseur\n");
         char *sig = calloc(SIG_SIZE, sizeof(char));
