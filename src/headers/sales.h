@@ -20,4 +20,6 @@ int sale_is_active(sale v);
 // Affiche les infos d'une sale (pour debug)
 void sale_print(sale *v);
 
+sale * is_superv(int id, sale *sales_list, int cmpt_sale);
+
 #endif

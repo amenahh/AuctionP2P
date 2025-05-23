@@ -104,8 +104,11 @@ int peer_list_add(PeerList *list, Peer *peer)
 
 int peer_list_remove(PeerList *list, uint16_t id)
 {
-    if (!list)
+    // printf("dans peer liste remove\n");
+    if (!list){
+        // printf("pb de liste\n");
         return -1;
+    }
 
     for (size_t i = 0; i < list->count; i++)
     {
@@ -120,7 +123,7 @@ int peer_list_remove(PeerList *list, uint16_t id)
             return 0;
         }
     }
-
+    // printf("pas trouvé\n");
     return -1; // Not found
 }
 

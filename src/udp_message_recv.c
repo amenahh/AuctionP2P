@@ -79,7 +79,7 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         handle_closure(peers, msg, buffer, sender_addr, udp_sock, sales_list, *cmpt_sale);
         break;
     case 13:
-        handle_peer_departure(peers, msg,buffer,sender_addr,udp_sock);
+        handle_peer_departure(peers, msg,buffer,sender_addr,udp_sock,sales_list,*cmpt_sale);
         break;
     default:
         printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
@@ -201,10 +201,14 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
     }
 }
 
-void handle_peer_departure(PeerList *peers, message *msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock)
+void handle_peer_departure(PeerList *peers, message *msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock,sale *sales_list,int cmpt)
 {
     printf("handle_peer_departure\n");
     int id = msg->id;
+    sale *vente = is_superv(id,sales_list,cmpt);
+    if (vente != NULL){
+        sale_close(vente);
+    }
     if (peer_list_remove(peers, id) < 0)
     {
         perror("peer_list_remove");
@@ -219,5 +223,4 @@ void handle_peer_departure(PeerList *peers, message *msg,char *buffer,struct soc
         free(sig);
     }
     printf("%s[INFO]%s Le pair %u a quitté le réseau.\n", COLOR_CYAN, COLOR_RESET, id);
-    peers->count=peers->count-1;
 }
