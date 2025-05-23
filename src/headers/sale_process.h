@@ -8,8 +8,8 @@ int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int
 message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_list, int cmpt_sale);
 void prix_numvente(uint32_t info[2]);
 void demander_prix_numvente(uint32_t info[2], sale * sales_list, int cmpt_sale);
-void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale, int nombre_peer);
+void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale, int nombre_peer,PeerList *l);
 int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t *last_enchere, int cmpt_sale);
 
-int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int cmpt_sale, int nombre_peer);
+int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int cmpt_sale, int nombre_peer,PeerList *l);
 #endif

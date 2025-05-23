@@ -129,7 +129,7 @@ message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_li
     return m;
 }
 
-int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int cmpt_sale, int nombre_peer)
+int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, uint16_t me_id, int udp_sock, int cmpt_sale, int nombre_peer,PeerList *peers)
 {
     int i = find_sale(msg_copy->numv, sales_list, cmpt_sale);
     if (i == -1)
@@ -149,7 +149,7 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
                    COLOR_LIGHTGREEN, sales_list[i].prix_courant, COLOR_RESET,
                    COLOR_LIGHTGREEN, sales_list[i].encherisseur_en_tete, COLOR_RESET);
 
-            int c = consensus(udp_sock, msg_copy, nombre_peer);
+            int c = consensus(udp_sock, msg_copy, nombre_peer,peers);
             if (c < 0)
                 printf("%s[ERREUR]%s Consensus échoué.\n\n", COLOR_RED, COLOR_RESET);
             else
@@ -193,7 +193,7 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
     return 0;
 }
 
-void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale, int nombre_peer)
+void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int cmpt_sale, int nombre_peer,PeerList *peers)
 {
     int i = -1;
     if (msg_copy != NULL)
@@ -236,7 +236,7 @@ void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int
         sleep(1);
     }
     printf("\n%s[INFO]%s Lancement du consensus de clôture...\n", COLOR_CYAN, COLOR_RESET);
-    int c = consensus(udp_sock, m, nombre_peer);
+    int c = consensus(udp_sock, m, nombre_peer,peers);
     if (c < 0)
         printf("\n%s[ERREUR]%s Consensus de clôture échoué.\n\n", COLOR_RED, COLOR_RESET);
     else
