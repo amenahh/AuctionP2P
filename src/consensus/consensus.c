@@ -139,6 +139,10 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer,PeerList *peers)
             *dispa_cmp = 0;
             // TODO faire la section G
             section_g(udp_sock,doit_rep,pas_rep_cmp,ont_rep,rep_peer,m_pair_Q,disparu,dispa_cmp);
+            for (int i = 0; i < *rep_peer; i++){
+                ids[*cmp_rep] = ont_rep[i].id;
+                *cmp_rep=*cmp_rep+1;
+            }
         }
         else if (r == -1)
         {
@@ -182,6 +186,10 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer,PeerList *peers)
                 int *dispa_cmp = malloc(sizeof(int));
                 *dispa_cmp = 0;
                 section_g(udp_sock,doit_rep,pas_rep_cmp,ont_rep,rep_peer,m_pair_Q,disparu,dispa_cmp);
+                for (int i = 0; i < *rep_peer; i++){
+                    ids[*cmp_rep] = ont_rep[i].id;
+                    *cmp_rep=*cmp_rep+1;
+                }
                 // continue;
                 // TODO SECTION G
             }
