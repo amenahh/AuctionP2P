@@ -44,6 +44,8 @@ int inputUser(int stdin_fd)
             return 3;
         else if (strcmp(buf, "exit") == 0)
             return 4;
+        else if (strcmp(buf, "ventes") == 0)
+            return 5;
         else
         {
             printf("%s[ERREUR]%s Commande non reconnue. Essayez \"init vente\" ou \"encherir\".\n", COLOR_RED, COLOR_RESET);
@@ -53,11 +55,18 @@ int inputUser(int stdin_fd)
     return 0;
 }
 
-int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
+int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers)
 {
     fd_set read_fds, write_fds;
     int stdin_fd = STDIN_FILENO;
-    int max_fd = (udp_sock > tcp_sock ? udp_sock : tcp_sock) + 1;
+    int max_fd = udp_sock;
+    if (tcp_sock > max_fd)
+        max_fd = tcp_sock;
+    if (udp_enchere > max_fd)
+        max_fd = udp_enchere;
+    if (stdin_fd > max_fd)
+        max_fd = stdin_fd;
+    max_fd += 1;
     sale sales_list[MAX_SALES] = {0};
     int cmpt_sale = 0, vente = -1;
     message *msg = NULL, *msg_copy = NULL;
@@ -79,6 +88,8 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
         FD_SET(tcp_sock, &read_fds);
         FD_SET(stdin_fd, &read_fds);
         FD_SET(udp_sock, &write_fds);
+        FD_SET(udp_enchere, &write_fds);
+        FD_SET(udp_enchere, &read_fds);
 
         int ready = select(max_fd, &read_fds, &write_fds, NULL, NULL);
         if (ready < 0)
@@ -97,7 +108,7 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
             if (i == 1 || i == 2)
             {
                 printf("%s--------------------------------------------------%s\n", COLOR_BLUE, COLOR_RESET);
-                inputUserSale(i, sales_list, &cmpt_sale, &vente, udp_sock, peers, &last_enchere);
+                inputUserSale(i, sales_list, &cmpt_sale, &vente, udp_enchere, peers, &last_enchere);
                 printf("%s--------------------------------------------------%s\n", COLOR_BLUE, COLOR_RESET);
             }
             else if (i == 3)
@@ -123,11 +134,19 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
                 }
                 break;
             }
+            else if (i == 5)
+            {
+                printf("%sListe des ventes :%s\n", COLOR_CYAN, COLOR_RESET);
+                for (int i = 0; i < cmpt_sale; i++)
+                {
+                    sale_print(&sales_list[i]);
+                }
+            }
         }
 
-        if (FD_ISSET(udp_sock, &read_fds))
+        if (FD_ISSET(udp_enchere, &read_fds))
         {
-            msg = handle_udp_message(udp_sock, peers, sales_list, &cmpt_sale, &vente, &last_enchere);
+            msg = handle_udp_message(udp_enchere, peers, sales_list, &cmpt_sale, &vente, &last_enchere);
             if (!msg)
             {
                 perror("udp_recv");
@@ -142,23 +161,31 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
             }
         }
 
-        if (FD_ISSET(udp_sock, &write_fds))
+        if (FD_ISSET(udp_sock, &read_fds))
+        {
+            if (handle_udp_liaison(udp_sock, peers) < 0)
+            {
+                return -1;
+            }
+        }
+
+        if (FD_ISSET(udp_enchere, &write_fds))
         {
             if (vente == 2 && time(NULL) - last_enchere >= 40)
             {
-                alerte_fin_enchere(msg_copy, sales_list, udp_sock, &last_enchere, cmpt_sale);
+                alerte_fin_enchere(msg_copy, sales_list, udp_enchere, &last_enchere, cmpt_sale);
                 vente = 3;
                 continue;
             }
             if (vente == 3 && time(NULL) - last_enchere >= 2)
             {
-                finalisation_enchere(msg_copy, sales_list, udp_sock, cmpt_sale, peers->count);
+                finalisation_enchere(msg_copy, sales_list, udp_enchere, cmpt_sale, peers->count);
                 vente = -1;
                 continue;
             }
             if (vente == 2 && msg_copy != NULL)
             {
-                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_sock, cmpt_sale, peers->count) < 0)
+                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_enchere, cmpt_sale, peers->count) < 0)
                     break;
                 else
                     continue;
@@ -166,8 +193,10 @@ int main_event_loop(int udp_sock, int tcp_sock, PeerList *peers)
         }
     }
 
-    if (msg) free(msg);
-    if (msg_copy) free(msg_copy);
+    if (msg)
+        free(msg);
+    if (msg_copy)
+        free(msg_copy);
 
     return 0;
 }
@@ -192,8 +221,8 @@ int main()
     }
 
     print_peer_info(&peers->peers[0]);
-    int udp_sock, tcp_sock;
-    if (initialize_sockets(&udp_sock, &tcp_sock) < 0)
+    int udp_sock, tcp_sock, udp_enchere;
+    if (initialize_sockets(&udp_sock, &tcp_sock, &udp_enchere) < 0)
     {
         peer_list_destroy(peers);
         return EXIT_FAILURE;
@@ -206,7 +235,7 @@ int main()
         printf("%s[INFO]%s Network initialized. Self ID: %d\n", COLOR_CYAN, COLOR_RESET, peers->self_id);
     }
 
-    main_event_loop(udp_sock, tcp_sock, peers);
+    main_event_loop(udp_sock, tcp_sock, udp_enchere, peers);
 
     close_socket(udp_sock);
     close_socket(tcp_sock);

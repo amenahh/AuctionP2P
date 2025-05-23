@@ -1,6 +1,7 @@
 #include <openssl/evp.h>
 #include "message.h"
 #include <messages.h>
+#include "../headers/structs/config.h"
 #define MAX 1024
 #include <peer.h>
 #include <network.h>
@@ -40,13 +41,7 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
     {
         return -1;
     }
-    ssize_t s = send_message_to_liaison_addr(udp_sock, buffer, len);
-    // if (s < 0){
-    //     printf("ça c mal send\n");
-    // }
-    // else{
-        // printf("ça s'est bien send\n");
-    // }
+    ssize_t s = send_message_udp_multicast(udp_sock, buffer, len, ENCHERE_IP, ENCHERE_PORT);
     int cmp_rep = 0;
     message *recu;
     // struct sockaddr_in6 adr_peer_p;
@@ -75,13 +70,13 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
         else
         {
             // verifier le message
-            printf("j'ai recu un message\n");
+            // printf("j'ai recu un message\n");
             // bool res = verifier_msg(&m_pair_Q,msg);
             bool res = recu->code == 1 && memcmp(m_pair_Q->mess, recu->mess, m_pair_Q->lmess) == 0 && pas_encore_rep(ids, recu->id, total_Peer - 1); //&& strcmp(m_pair_Q->sig,recu->sig)
             if (res == true)
             {
                 // printf("cmp_rep++");
-                printf("message reçu pour recu->id = %d\n", recu->id);
+                // printf("message reçu pour recu->id = %d\n", recu->id);
                 ids[cmp_rep] = recu->id;
                 cmp_rep++;
             }
@@ -99,7 +94,7 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
     }
 
     // on a reçu le message de tt le monde
-    printf("cmp_rep :%d\n", cmp_rep);
+    // printf("cmp_rep :%d\n", cmp_rep);
     message **a_envoyer = processus_consensus_mess4(cmp_rep, m_pair_Q->mess, m_pair_Q->sig);
     char buf[MTU];
     int t = structs2buf(a_envoyer, total_Peer, buf);
@@ -107,7 +102,7 @@ int consensus(int udp_sock, message *m_pair_Q, int total_Peer)
     {
         return -1;
     }
-    s = send_message_to_liaison_addr(udp_sock, buf, t);
+    s = send_message_udp_multicast(udp_sock, buf, t, ENCHERE_IP, ENCHERE_PORT);
     if (s < 0)
     {
         return -1;
