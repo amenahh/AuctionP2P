@@ -28,7 +28,7 @@ int send_join_request(int udp_sock, message *join_msg)
 {
     char buffer[MTU];
     int r = struct2buf(join_msg, buffer);
-    if (send_message_to_liaison_addr(udp_sock, buffer, r) < 0)
+    if (send_message_udp_multicast(udp_sock, buffer, r, LIAISON_IP, LIAISON_PORT) < 0)
     {
         perror("Failed to send join request");
         return -1;
@@ -390,11 +390,12 @@ int set_own_ipv6_address(PeerList *peers)
 }
 
 /*Intialiser les scokets udp1 pour multicast et tcp pour ecoute */
-int initialize_sockets(int *udp_sock, int *tcp_sock)
+int initialize_sockets(int *udp_sock, int *tcp_sock, int *udp_enchere)
 {
     *udp_sock = create_udp_socket(LIAISON_IP, LIAISON_PORT, "eth0");
+    *udp_enchere = create_udp_socket(ENCHERE_IP, ENCHERE_PORT, "eth0");
     *tcp_sock = create_tcp_listener(LIAISON_PORT);
-    return (*udp_sock >= 0 && *tcp_sock >= 0) ? 0 : -1;
+    return (*udp_sock >= 0 && *tcp_sock >= 0 && *udp_enchere >= 0) ? 0 : -1;
 }
 
 void initialize_multicast_info(PeerList *peers)

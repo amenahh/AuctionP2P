@@ -55,9 +55,6 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
     case 2:
         printf("%s[CONSENSUS]%s Message de consensus reçu (code 2).\n", COLOR_BLUE, COLOR_RESET);
         break;
-    case 3:
-        handle_join_request(udp_sock, peers, &sender_addr);
-        break;
     case 4:
         printf("%s[INFO]%s Informations reçues du pair %s%u%s.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, msg->id, COLOR_RESET);
         break;
@@ -202,4 +199,41 @@ void handle_peer_departure(PeerList *peers, message *msg)
         return;
     }
     printf("%s[DÉPART]%s Le pair %s%u%s a quitté le réseau.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, id, COLOR_RESET);
+}
+
+int handle_udp_liaison(int udp_sock, PeerList *peers)
+{
+    message *msg = malloc(sizeof(message));
+    initialize_message(msg);
+    struct sockaddr_in6 sender_addr;
+    socklen_t addr_len = sizeof(sender_addr);
+
+    fd_set fds;
+    FD_ZERO(&fds);
+    FD_SET(udp_sock, &fds);
+
+    struct timeval tv = {5, 0};
+
+    int ready = select(udp_sock + 1, &fds, NULL, NULL, &tv);
+    if (ready <= 0)
+    {
+        return -1;
+    }
+
+    char buffer[MTU];
+    int n = recvfrom(udp_sock, buffer, MTU, 0, (struct sockaddr *)&sender_addr, &addr_len);
+    if (n < 0)
+    {
+        perror("recvfrom failed");
+        return -1;
+    }
+
+    int r = 0;
+    msg = buf2struct(buffer, &r);
+
+    if (msg->code == 3)
+    {
+        handle_join_request(udp_sock, peers, &sender_addr);
+    }
+    return 0;
 }

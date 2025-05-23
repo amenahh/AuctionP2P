@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include "../headers/utils.h"
 
 void sale_init(sale *v, uint32_t num_sale, uint32_t prix_depart, uint16_t superviseur_id)
 {
@@ -41,6 +42,14 @@ int find_sale(uint32_t num_vente, sale *sales_list, int cmpt_sale)
 
 void sale_print(sale *v)
 {
-    printf("sale #%u | Prix départ: %u | Prix courant: %u | Superviseur: %u | Enchérisseur en tête: %u | Active: %d\n",
-           v->num_vente, v->prix_depart, v->prix_courant, v->superviseur_id, v->encherisseur_en_tete, v->active);
+    printf("%s------------------- Vente #%u -------------------%s\n", COLOR_BLUE, v->num_vente, COLOR_RESET);
+    printf("%sPrix de départ      :%s %s%u%s\n", COLOR_CYAN, COLOR_RESET, COLOR_GREEN, v->prix_depart, COLOR_RESET);
+    printf("%sPrix courant        :%s %s%u%s\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, v->prix_courant, COLOR_RESET);
+    printf("%sSuperviseur         :%s %u\n", COLOR_CYAN, COLOR_RESET, v->superviseur_id);
+    printf("%sEnchérisseur en tête:%s %u\n", COLOR_CYAN, COLOR_RESET, v->encherisseur_en_tete);
+    printf("%sStatut              :%s %s%s%s\n", COLOR_CYAN, COLOR_RESET,
+           v->active ? COLOR_GREEN : COLOR_RED,
+           v->active ? "ACTIVE" : "TERMINÉE",
+           COLOR_RESET);
+    printf("%s--------------------------------------------------%s\n", COLOR_BLUE, COLOR_RESET);
 }

@@ -212,7 +212,7 @@ int connect_to_peer(uint8_t ip[16], uint16_t port)
     return sock;
 }
 
-ssize_t send_message_to_liaison_addr(int udp_sock, char *buffer, int len)
+ssize_t send_message_udp_multicast(int udp_sock, char *buffer, int len, char *ip, int port)
 {
     // Validate parameters
     if (udp_sock < 0 || !buffer)
@@ -223,10 +223,10 @@ ssize_t send_message_to_liaison_addr(int udp_sock, char *buffer, int len)
     // Prepare multicast destination address
     struct sockaddr_in6 mcast_addr = {0};
     mcast_addr.sin6_family = AF_INET6;
-    mcast_addr.sin6_port = htons(LIAISON_PORT);
+    mcast_addr.sin6_port = htons(port);
 
     // Convert multicast IP string to binary format
-    if (inet_pton(AF_INET6, LIAISON_IP, &mcast_addr.sin6_addr) != 1)
+    if (inet_pton(AF_INET6, ip, &mcast_addr.sin6_addr) != 1)
     {
         perror("inet_pton failed");
         return -1;

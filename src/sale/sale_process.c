@@ -96,14 +96,14 @@ int sale_start(int udpsock, PeerList *list, sale *sale_list, int *cmpt_sale, int
 {
     Peer *super = peer_list_find(list, list->self_id);
     super->cpt += 1;
-    uint32_t numv = ((uint32_t)super->id << 16) | (super->cpt & 0xFFFF);
+    uint32_t numv = (super->id << 16) | (super->cpt & 0xFFFF);
     super->vente_supervisee = numv;
     sale_init(&sale_list[*cmpt_sale], numv, prixb, super->id);
     (*cmpt_sale)++;
     message *m = initier_vente(super->id, numv, prixb);
     char buf[MTU];
     int r = struct2buf(m, buf);
-    int s = send_message_to_liaison_addr(udpsock, buf, r);
+    int s = send_message_udp_multicast(udpsock, buf, r, ENCHERE_IP, ENCHERE_PORT);
     free_message(m);
     return s;
 }
@@ -119,7 +119,7 @@ message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_li
     message *m = encherir_vente(list->self_id, info[1], info[0]);
     char buf[MTU];
     int r = struct2buf(m, buf);
-    int s = send_message_to_liaison_addr(udp_sock, buf, r);
+    int s = send_message_udp_multicast(udp_sock, buf, r, ENCHERE_IP, ENCHERE_PORT);
     if (s < 0)
     {
         perror("send udp");
@@ -183,7 +183,7 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
     int len = struct2buf(m, buffer);
     if (len < 0)
         return -1;
-    int s = send_message_to_liaison_addr(udp_sock, buffer, len);
+    int s = send_message_udp_multicast(udp_sock, buffer, len, ENCHERE_IP, ENCHERE_PORT);
     if (s < 0)
         return -1;
     *last_enchere = time(NULL);

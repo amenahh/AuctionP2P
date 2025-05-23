@@ -13,4 +13,5 @@ void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *
 void handle_closure_announce(message *msg);
 void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, sale *sales_list, int cmpt);
 void handle_peer_departure(PeerList *peers, message *msg);
+int handle_udp_liaison(int udp_sock, PeerList *peers);
 #endif

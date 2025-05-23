@@ -20,6 +20,6 @@ void broadcast_to_peers(PeerList *peers, message *msg, uint16_t exclude_id);
 void handle_new_peer_connection(int client_sock, message *request, PeerList *peers);
 void initialize_1st_peer_info(PeerList *peers);
 int set_own_ipv6_address(PeerList *peers);
-int initialize_sockets(int *udp_sock, int *tcp_sock);
 void initialize_multicast_info(PeerList *peers);
+int initialize_sockets(int *udp_sock, int *tcp_sock, int *udp_enchere);
 #endif
