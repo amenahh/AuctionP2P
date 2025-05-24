@@ -71,7 +71,7 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
         printf("ya moins de 4 pairs\n");
         for (int i = 1; i <= nb; i++)
         {
-            msgs[i]= malloc(sizeof(message));
+            msgs[i] = malloc(sizeof(message));
             initialize_message(msgs[i]);
             msgs[i] = signature_individuelle(i, "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm");
             if (!msgs[i])
@@ -365,10 +365,10 @@ message *disparition_superviseur(uint16_t id, uint32_t numv)
     return m;
 }
 // TODO : soit lui donner en arg un tableau avec les id des disparus soit le tableau est une var globale
-message **disparition_pair(uint16_t id, uint16_t nb,Peer *disparus,int *cmp)
+message **disparition_pair(uint16_t id, uint16_t nb, Peer *disparus, int *cmp)
 {
     // printf("dans disparition_pair\n");
-    message **m = malloc(sizeof(message)*(*cmp+1));
+    message **m = malloc(sizeof(message) * (*cmp + 1));
     if (!m)
         return NULL;
     m[0] = malloc(sizeof(message));
@@ -378,13 +378,15 @@ message **disparition_pair(uint16_t id, uint16_t nb,Peer *disparus,int *cmp)
     m[0]->id = id;
     m[0]->nb = nb;
 
-    for (int i = 1;i < *cmp+1;i++){
-        m[i]= malloc(sizeof(message));
+    for (int i = 1; i <= *cmp; i++)
+    {
+        m[i] = malloc(sizeof(message));
         initialize_message(m[i]);
         // if (disparus[i] == NULL){
         //     printf("y'a un prob\n");
         // }
-        m[i]->id=disparus[i].id;
+        printf("disparu : %d\n", disparus[i - 1].id);
+        m[i]->id = disparus[i - 1].id;
     }
     // TODO : faire une concaténation
     return m;

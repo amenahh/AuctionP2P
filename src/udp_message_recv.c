@@ -46,7 +46,6 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         perror("recvfrom failed");
         return NULL;
     }
-
     int r = 0;
     msg = buf2struct(buffer, &r);
 
@@ -75,17 +74,17 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         handle_closure(peers, msg, buffer, sender_addr, udp_sock, sales_list, *cmpt_sale);
         break;
     case 13:
-        handle_peer_departure(peers, msg,buffer,sender_addr,udp_sock,sales_list,*cmpt_sale);
+        handle_peer_departure(peers, msg, buffer, sender_addr, udp_sock, sales_list, *cmpt_sale);
         break;
     case 16:
-        printf("%s[DISPARITION]%s Le superviseur disparu !!\n",PURPLE,COLOR_RESET);
+        printf("%s[DISPARITION]%s Le superviseur disparu !!\n", PURPLE, COLOR_RESET);
         break;
     case 18:
-        r=0;
+        // r = 0;
         size_t count = 0;
-        message **m = buf2structs(buffer,&count,r);
-        printf("%s[DISPARITION]%s Des pairs ont disparu !!\n",PURPLE,COLOR_RESET);
-        handle_disparition(peers,m,buffer,sender_addr,udp_sock,count);
+        message **m = buf2structs(buffer, &count, n);
+        printf("%s[DISPARITION]%s Des pairs ont disparu !!\n", PURPLE, COLOR_RESET);
+        handle_disparition(peers, m, buffer, sender_addr, udp_sock, count);
         break;
     default:
         printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
@@ -202,12 +201,13 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
 }
 
-void handle_peer_departure(PeerList *peers, message *msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock,sale *sales_list,int cmpt)
+void handle_peer_departure(PeerList *peers, message *msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, sale *sales_list, int cmpt)
 {
     printf("handle_peer_departure\n");
     int id = msg->id;
-    sale *vente = is_superv(id,sales_list,cmpt);
-    if (vente != NULL){
+    sale *vente = is_superv(id, sales_list, cmpt);
+    if (vente != NULL)
+    {
         sale_close(vente);
     }
     if (peer_list_remove(peers, id) < 0)
@@ -223,7 +223,7 @@ void handle_peer_departure(PeerList *peers, message *msg,char *buffer,struct soc
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
         free(sig);
     }
-   printf("%s[DÉPART]%s Le pair %s%u%s a quitté le réseau.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, id, COLOR_RESET);
+    printf("%s[DÉPART]%s Le pair %s%u%s a quitté le réseau.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, id, COLOR_RESET);
 }
 
 int handle_udp_liaison(int udp_sock, PeerList *peers)
@@ -263,8 +263,8 @@ int handle_udp_liaison(int udp_sock, PeerList *peers)
     return 0;
 }
 
-
-void handle_disparition(PeerList *peers,message **msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock,size_t count){
+void handle_disparition(PeerList *peers, message **msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, size_t count)
+{
     if (peers->self_id != msg[0]->id)
     {
         sleep(2);
@@ -274,14 +274,20 @@ void handle_disparition(PeerList *peers,message **msg,char *buffer,struct sockad
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
         printf("j'ai envoyé au superviseuuuuuuuuuuur\n");
         free(sig);
-        for (int i = 1; i<msg[0]->nb;i++){
+        printf("nb : %d\n", msg[0]->nb);
+        if (msg[1] == NULL)
+        {
+            printf("je suis null\n");
+        }
+        for (int i = 1; i <= msg[0]->nb; i++)
+        {
             printf("je rentre ds la boucle\n");
-            printf("id a supprimer de la liste = %d\n",msg[i]->id);
+            printf("id a supprimer de la liste = %d\n", msg[i]->id);
             uint16_t id_disparu = msg[i]->id;
-            peer_list_remove(peers,id_disparu);
+            peer_list_remove(peers, id_disparu);
         }
     }
-    
+
     printf("%s[DÉPART]%s Le pair %s%u%s a disparu du réseau.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, msg[0]->nb, COLOR_RESET);
-    //TODO enlever de la liste de tt le monde les disparus
+    // TODO enlever de la liste de tt le monde les disparus
 }

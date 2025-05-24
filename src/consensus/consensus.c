@@ -9,11 +9,14 @@
 #include <stdbool.h>
 #include <string.h>
 #include <arpa/inet.h>
-int disparition_peer_lambda(int udp_sock,int id_sup,Peer *disparus,int *dispa_cmp,int total_peer,PeerList *peers);
+int disparition_peer_lambda(int udp_sock, int id_sup, Peer *disparus, int *dispa_cmp, int total_peer, PeerList *peers);
 // je peux recevoir plusieurs fois un mess de validation d'un même pair ??
-bool pas_encore_rep(int *tab, int id, ssize_t size){
-    for (ssize_t i = 0; i < size; i++){
-        if (tab[i] == id){
+bool pas_encore_rep(int *tab, int id, ssize_t size)
+{
+    for (ssize_t i = 0; i < size; i++)
+    {
+        if (tab[i] == id)
+        {
             // printf("tab i = %d\n",id);
             // printf("dans pas encore rep c'est false\n");
             return false;
@@ -24,17 +27,21 @@ bool pas_encore_rep(int *tab, int id, ssize_t size){
     return true;
 }
 
-bool update_reponse(message *m_superviseur,char *buffer,message *recu,Peer *ont_rep,int *rep_cmp){
-    bool condition = recu->code == 1 && memcmp(buffer, recu->mess, m_superviseur->lmess) == 0 ;
-    for (int i = 0; i< *rep_cmp;i++){
-        if (recu->id == ont_rep[i].id){
+bool update_reponse(message *m_superviseur, char *buffer, message *recu, Peer *ont_rep, int *rep_cmp)
+{
+    bool condition = recu->code == 1 && memcmp(buffer, recu->mess, m_superviseur->lmess) == 0;
+    for (int i = 0; i < *rep_cmp; i++)
+    {
+        if (recu->id == ont_rep[i].id)
+        {
             return false;
         }
     }
     return condition;
 }
 
-struct sockaddr_in6 initialise_addr(Peer p){
+struct sockaddr_in6 initialise_addr(Peer p)
+{
     struct sockaddr_in6 addr_peer;
     memset(&addr_peer, 0, sizeof(addr_peer));
     addr_peer.sin6_family = AF_INET6;
@@ -43,42 +50,51 @@ struct sockaddr_in6 initialise_addr(Peer p){
     return addr_peer;
 }
 
-int relance(int udp_sock,message *m,Peer p,message *recu){
+int relance(int udp_sock, message *m, Peer p, message *recu)
+{
     struct sockaddr_in6 addr_peer = initialise_addr(p);
     send_message_udp_unicast(udp_sock, m, &addr_peer);
     int r = receive_message_udp_and_extract_adr(udp_sock, &recu, NULL, NULL, 5);
-    if (r == 0){
+    if (r == 0)
+    {
         send_message_udp_unicast(udp_sock, m, &addr_peer);
         r = receive_message_udp_and_extract_adr(udp_sock, &recu, NULL, NULL, 5);
     }
     return r;
 }
 
-void section_g(int udp_sock,Peer *doit_rep,int pas_rep_cmp,Peer *ont_rep,int *rep_cmp,message *a_envoyer, Peer *disparus,int *dispa_cmp){
+void section_g(int udp_sock, Peer *doit_rep, int pas_rep_cmp, Peer *ont_rep, int *rep_cmp, message *a_envoyer, Peer *disparus, int *dispa_cmp)
+{
     printf("chui dans section_g\n");
     message *recu = malloc(sizeof(message));
-    for (int i = 0; i < pas_rep_cmp ;i++){
-        memset(&recu,0,sizeof(recu));
-        int rep = relance(udp_sock,a_envoyer,doit_rep[i],recu);
-        if (rep == 0){
-            //TODO section H
-            disparus[*dispa_cmp]=doit_rep[i];
-            *dispa_cmp=*dispa_cmp+1;
+    for (int i = 0; i < pas_rep_cmp; i++)
+    {
+        memset(&recu, 0, sizeof(recu));
+        int rep = relance(udp_sock, a_envoyer, doit_rep[i], recu);
+        if (rep == 0)
+        {
+            // TODO section H
+            disparus[*dispa_cmp] = doit_rep[i];
+            *dispa_cmp = *dispa_cmp + 1;
             // printf("il a disparu\n");
         }
-        else if (rep == -1){
-            //TODO erreur
-        }else{
-            //? vérifier le message 
+        else if (rep == -1)
+        {
+            // TODO erreur
+        }
+        else
+        {
+            //? vérifier le message
             // si c le mess que j'attends rep_cmp ++ et mettre mon peer ds ont_rep
-            //sinon ???
-            bool condition = update_reponse(a_envoyer,recu->mess,recu,ont_rep,rep_cmp);
+            // sinon ???
+            bool condition = update_reponse(a_envoyer, recu->mess, recu, ont_rep, rep_cmp);
             if (condition == true)
             {
                 ont_rep[*rep_cmp] = doit_rep[i];
                 *rep_cmp = *rep_cmp + 1;
             }
-            else{
+            else
+            {
                 // TODO maybe impossible
                 continue;
             }
@@ -88,7 +104,8 @@ void section_g(int udp_sock,Peer *doit_rep,int pas_rep_cmp,Peer *ont_rep,int *re
 }
 
 //// besoin de Peer P
-int consensus(int udp_sock, message **m_pair_Q,int nb_mess, int total_Peer,PeerList *peers){
+int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, PeerList *peers)
+{
     if (total_Peer == 1)
     {
         return 0;
@@ -99,15 +116,19 @@ int consensus(int udp_sock, message **m_pair_Q,int nb_mess, int total_Peer,PeerL
     // Convert message to buffer
     char buffer[MTU];
     int len;
-    if (nb_mess == 1){
+    if (nb_mess == 1)
+    {
         len = struct2buf(m_pair_Q[0], buffer);
-    }else{
-        len = structs2buf(m_pair_Q,nb_mess,buffer);
     }
-    if (len < 0){
+    else
+    {
+        len = structs2buf(m_pair_Q, nb_mess, buffer);
+    }
+    if (len < 0)
+    {
         return -1;
     }
-    
+
     ssize_t s = send_message_udp_multicast(udp_sock, buffer, len, ENCHERE_IP, ENCHERE_PORT);
     int *cmp_rep = malloc(sizeof(int));
     *cmp_rep = 0;
@@ -120,18 +141,22 @@ int consensus(int udp_sock, message **m_pair_Q,int nb_mess, int total_Peer,PeerL
     int *ids = malloc((total_Peer - 1) * sizeof(int));
     // printf("cmp_rep = %d\n",cmp_rep);
     // printf("total_peer = %d\n",total_Peer);
-    while (total < total_Peer - 1){
+    while (total < total_Peer - 1)
+    {
         // printf("dans le while\n");
         memset(&recu, 0, sizeof(recu));
         // int r = reveice_message_udp_and_extract_adr(udp_sock,&receive_message_tcp,&size_adr_peer_p,5);
         int r = receive_message_udp_and_extract_adr(udp_sock, &recu, NULL, NULL, 5);
-        if (r == 0){
+        if (r == 0)
+        {
             // printf("j'ai rien reçu sale menteur\n");
-            Peer *doit_rep = malloc(sizeof(Peer)*total_Peer);
-            int pas_rep_cmp= 0;
-            for (size_t i = 0;i<peers->count;i++){
-                if (pas_encore_rep(ids,peers->peers[i].id,*cmp_rep) == true && peers->peers[i].id != peers->self_id){
-                    doit_rep[pas_rep_cmp]=peers->peers[i];
+            Peer *doit_rep = malloc(sizeof(Peer) * total_Peer);
+            int pas_rep_cmp = 0;
+            for (size_t i = 0; i < peers->count; i++)
+            {
+                if (pas_encore_rep(ids, peers->peers[i].id, *cmp_rep) == true && peers->peers[i].id != peers->self_id)
+                {
+                    doit_rep[pas_rep_cmp] = peers->peers[i];
                     // printf("id = %d\n",peers->peers[i].id);
                     pas_rep_cmp++;
                 }
@@ -142,27 +167,29 @@ int consensus(int udp_sock, message **m_pair_Q,int nb_mess, int total_Peer,PeerL
             // for (int i = 0;i < *cmp_rep;i++){
             //     printf("ids[%d] = %d\n",i,ids[i]);
             // }
-            Peer *ont_rep=malloc(sizeof(Peer)*total_Peer);
+            Peer *ont_rep = malloc(sizeof(Peer) * total_Peer);
             int *rep_peer = malloc(sizeof(int));
-            *rep_peer=0;
-            Peer *disparu = malloc(sizeof(Peer)*total_Peer);
+            *rep_peer = 0;
+            Peer *disparu = malloc(sizeof(Peer) * total_Peer);
             int *dispa_cmp = malloc(sizeof(int));
             *dispa_cmp = 0;
             // TODO faire la section G
             // printf("chui ds le premier r == 0\n");
             // printf("avant section G call\n");
             // printf("il y a %d qui doivent repondre et %d qui ont répondu\n",pas_rep_cmp,*rep_peer);
-            section_g(udp_sock,doit_rep,pas_rep_cmp,ont_rep,rep_peer,m_pair_Q[0],disparu,dispa_cmp);
+            section_g(udp_sock, doit_rep, pas_rep_cmp, ont_rep, rep_peer, m_pair_Q[0], disparu, dispa_cmp);
             // printf("après section g\n");
             // printf("il y a %d qui ont disparu et %d qui ont répondu et le total = %d\n",*dispa_cmp,*rep_peer,total_Peer);
-            for (int i = 0; i < *rep_peer; i++){
+            for (int i = 0; i < *rep_peer; i++)
+            {
                 // printf(" dans la boucle\n");
                 ids[*cmp_rep] = ont_rep[i].id;
-                *cmp_rep=*cmp_rep+1;
+                *cmp_rep = *cmp_rep + 1;
             }
-            if (*dispa_cmp > 0){ //TODO pas le fr la mais bn
-                printf("je vais call dispa peer lambda et il y a %d disparu\n",*dispa_cmp);
-                disparition_peer_lambda(udp_sock,peers->self_id,disparu,dispa_cmp,total_Peer,peers);
+            if (*dispa_cmp > 0)
+            { // TODO pas le fr la mais bn
+                printf("je vais call dispa peer lambda et il y a %d disparu\n", *dispa_cmp);
+                disparition_peer_lambda(udp_sock, peers->self_id, disparu, dispa_cmp, total_Peer, peers);
                 total += *dispa_cmp;
             }
         }
@@ -195,11 +222,13 @@ int consensus(int udp_sock, message **m_pair_Q,int nb_mess, int total_Peer,PeerL
                 // printf("recu->code = %d et le code bon = %d\n", recu->code, 1);
                 // printf("m_pair_Q mess = %s et recu->mess = %s\n", m_pair_Q[0]->mess, recu->mess);
                 // printf("m_pair_Q->l_mess = %d et recu->l_mess = %d\n", m_pair_Q[0]->lmess, recu->lmess);
-                Peer *doit_rep = malloc(sizeof(Peer)*total_Peer);
-                int pas_rep_cmp= 0;
-                for (size_t i = 0;i<peers->count;i++){
-                    if (pas_encore_rep(ids,peers->peers[i].id,*cmp_rep) == true && peers->peers[i].id != peers->self_id){
-                        doit_rep[pas_rep_cmp]=peers->peers[i];
+                Peer *doit_rep = malloc(sizeof(Peer) * total_Peer);
+                int pas_rep_cmp = 0;
+                for (size_t i = 0; i < peers->count; i++)
+                {
+                    if (pas_encore_rep(ids, peers->peers[i].id, *cmp_rep) == true && peers->peers[i].id != peers->self_id)
+                    {
+                        doit_rep[pas_rep_cmp] = peers->peers[i];
                         // printf("id = %d\n",peers->peers[i].id);
                         pas_rep_cmp++;
                     }
@@ -210,27 +239,29 @@ int consensus(int udp_sock, message **m_pair_Q,int nb_mess, int total_Peer,PeerL
                 // for (int i = 0;i < *cmp_rep;i++){
                 //     printf("ids[%d] = %d\n",i,ids[i]);
                 // }
-                Peer *ont_rep=malloc(sizeof(Peer)*total_Peer);
+                Peer *ont_rep = malloc(sizeof(Peer) * total_Peer);
                 int *rep_peer = malloc(sizeof(int));
-                *rep_peer=0;
-                Peer *disparu = malloc(sizeof(Peer)*total_Peer);
+                *rep_peer = 0;
+                Peer *disparu = malloc(sizeof(Peer) * total_Peer);
                 int *dispa_cmp = malloc(sizeof(int));
                 *dispa_cmp = 0;
                 // TODO faire la section G
                 // printf("chui ds le premier r == 0\n");
                 // printf("avant section G call\n");
                 // printf("il y a %d qui doivent repondre et %d qui ont répondu\n",pas_rep_cmp,*rep_peer);
-                section_g(udp_sock,doit_rep,pas_rep_cmp,ont_rep,rep_peer,m_pair_Q[0],disparu,dispa_cmp);
+                section_g(udp_sock, doit_rep, pas_rep_cmp, ont_rep, rep_peer, m_pair_Q[0], disparu, dispa_cmp);
                 // printf("après section g\n");
                 // printf("il y a %d qui ont disparu et %d qui ont répondu et le total = %d\n",*dispa_cmp,*rep_peer,total_Peer);
-                for (int i = 0; i < *rep_peer; i++){
+                for (int i = 0; i < *rep_peer; i++)
+                {
                     // printf(" dans la boucle\n");
                     ids[*cmp_rep] = ont_rep[i].id;
-                    *cmp_rep=*cmp_rep+1;
+                    *cmp_rep = *cmp_rep + 1;
                 }
-                if (*dispa_cmp > 0){ //TODO pas le fr la mais bn
-                    printf("je vais call dispa peer lambda et il y a %d disparu\n",*dispa_cmp);
-                    disparition_peer_lambda(udp_sock,peers->self_id,disparu,dispa_cmp,total_Peer,peers);
+                if (*dispa_cmp > 0)
+                { // TODO pas le fr la mais bn
+                    printf("je vais call dispa peer lambda et il y a %d disparu\n", *dispa_cmp);
+                    disparition_peer_lambda(udp_sock, peers->self_id, disparu, dispa_cmp, total_Peer, peers);
                     total += *dispa_cmp;
                 }
                 // continue;
@@ -259,9 +290,8 @@ int consensus(int udp_sock, message **m_pair_Q,int nb_mess, int total_Peer,PeerL
     return 0;
 }
 
-
-
-int disparition_peer_lambda(int udp_sock,int id_sup,Peer *disparus,int *dispa_cmp,int total_peer,PeerList *peers){
+int disparition_peer_lambda(int udp_sock, int id_sup, Peer *disparus, int *dispa_cmp, int total_peer, PeerList *peers)
+{
     printf("dans dispa peer lambada\n");
     // if (disparus == NULL){
     //     printf("disparus est NULL\n");
@@ -272,7 +302,9 @@ int disparition_peer_lambda(int udp_sock,int id_sup,Peer *disparus,int *dispa_cm
     // if (peers == NULL){
     //     printf("peers == NULL\n");
     // }
-    message **m = disparition_pair(id_sup,*dispa_cmp,disparus,dispa_cmp);
+    message **m = disparition_pair(id_sup, *dispa_cmp, disparus, dispa_cmp);
+    printf("nb disparu :%d\n", *dispa_cmp);
+
     // if (m == NULL){
     //     printf("m est NULL\n");
     // }
@@ -280,29 +312,35 @@ int disparition_peer_lambda(int udp_sock,int id_sup,Peer *disparus,int *dispa_cm
     //     printf("pas null\n");
     // }
     char buffer[MTU];
-    int c = *dispa_cmp+1;
-    int len = structs2buf(m,c,buffer);
-    if (len < 0){
+    int c = *dispa_cmp + 1;
+    int len = structs2buf(m, c, buffer);
+    if (len < 0)
+    {
         printf("problème dans le len\n");
         return -1;
     }
     // ssize_t s = send_message_udp_multicast(udp_sock,buffer,len,ENCHERE_IP,ENCHERE_PORT);
     int rep_attendu = total_peer - *dispa_cmp;
-    printf("le nombre de rep attendu pour ce nouveau consensus est de : %d\n",rep_attendu-1);
-    int cc = consensus(udp_sock,m,c,rep_attendu,peers);
-    if (cc < 0){
-        //TODO
+    printf("le nombre de rep attendu pour ce nouveau consensus est de : %d\n", rep_attendu - 1);
+    printf("id disparuuu %d\n", disparus[0].id);
+    int cc = consensus(udp_sock, m, c, rep_attendu, peers);
+    printf("id disparuuu apres consensus %d\n", disparus[0].id);
+    if (cc < 0)
+    {
+        // TODO
         printf("probleme dans le consensus\n");
     }
-    else{
-        for (int i = 0; i<*dispa_cmp;i++){
-            peer_list_remove(peers,disparus[i].id);
+    else
+    {
+        for (int i = 0; i < *dispa_cmp; i++)
+        {
+            printf("id disparuuuuuu : %d\n", disparus[i].id);
+            peer_list_remove(peers, disparus[i].id);
         }
     }
     // printf("chui à la fin de disparition_peer_lambda\n");
     return cc;
 }
-
 
 // todo faire une fonction pr que tt les pairs verif si tt le monde à signer
 

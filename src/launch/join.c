@@ -82,7 +82,7 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer)
         return -1;
     }
 
-    message *confirm_msg = buf2struct(buf, &n);
+    message *confirm_msg = buf2struct(buffer, &n);
 
     if (confirm_msg->code == 51)
     { // ID_CHANGED_CODE
