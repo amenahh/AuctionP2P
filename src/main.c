@@ -125,7 +125,8 @@ int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers
                 // int s = send_message_to_liaison_addr(udp_sock, buf, r);
                 // if (s < 0)
                 //     perror("send udp");
-                int c = consensus(udp_sock,m,peers->count,peers);
+                message *final[1] = { m};
+                int c = consensus(udp_sock,final,1,peers->count,peers);
                 if (c < 0){
                     printf("le consensus s'est mal passé pour exit\n");
                 }
