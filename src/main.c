@@ -125,12 +125,14 @@ int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers
                 // int s = send_message_to_liaison_addr(udp_sock, buf, r);
                 // if (s < 0)
                 //     perror("send udp");
-                message *final[1] = { m};
-                int c = consensus(udp_enchere,final,1,peers->count,peers);
-                if (c < 0){
+                message *final[1] = {m};
+                int c = consensus(udp_enchere, final, 1, peers->count, peers);
+                if (c < 0)
+                {
                     printf("le consensus s'est mal passé pour exit\n");
                 }
-                else {
+                else
+                {
                     printf("le consensus s'est bien passé pr exit\n");
                 }
                 break;
@@ -160,6 +162,10 @@ int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers
                 msg_copy = malloc(sizeof(message));
                 memcpy(msg_copy, msg, sizeof(message));
             }
+            else
+            {
+                msg = NULL;
+            }
         }
 
         if (FD_ISSET(udp_sock, &read_fds))
@@ -180,13 +186,13 @@ int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers
             }
             if (vente == 3 && time(NULL) - last_enchere >= 2)
             {
-                finalisation_enchere(msg_copy, sales_list, udp_enchere, cmpt_sale, peers->count,peers);
+                finalisation_enchere(msg_copy, sales_list, udp_enchere, cmpt_sale, peers->count, peers);
                 vente = -1;
                 continue;
             }
             if (vente == 2 && msg_copy != NULL)
             {
-                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_enchere, cmpt_sale, peers->count,peers) < 0)
+                if (verifier_enchere(msg_copy, sales_list, &last_enchere, me->id, udp_enchere, cmpt_sale, peers->count, peers) < 0)
                     break;
                 else
                     continue;

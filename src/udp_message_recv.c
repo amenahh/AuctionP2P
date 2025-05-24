@@ -7,6 +7,7 @@
 #include "headers/structs/config.h"
 #include "headers/messages.h"
 #include "headers/structs/message.h"
+#include "headers/utils.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,9 @@
 #include "headers/sales.h"
 #include "headers/structs/sale.h"
 #include "headers/utils.h"
+
+static uint32_t last_refused_numv = 0;
+static uint16_t last_refused_id = 0;
 
 message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int *cmpt_sale, int *vente, time_t *last_enchere)
 {
@@ -86,6 +90,9 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         printf("%s[DISPARITION]%s Des pairs ont disparu !!\n", PURPLE, COLOR_RESET);
         handle_disparition(peers, m, buffer, sender_addr, udp_sock, count);
         break;
+    case 15:
+        handle_mauvaise_enchere(msg);
+        break;
     default:
         printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
         break;
@@ -93,8 +100,24 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
     return msg;
 }
 
+void handle_mauvaise_enchere(message *msg)
+{
+    if (msg->numv == last_refused_numv && msg->id == last_refused_id)
+        return; // On ignore le doublon
+
+    last_refused_numv = msg->numv;
+    last_refused_id = msg->id;
+
+    printf("%s[REFUS ENCHÈRE]%s La vente a été %sREFUSÉE%s pour cause de prix trop bas !\n", COLOR_RED, COLOR_RESET, COLOR_RED, COLOR_RESET);
+    printf("%s→ Vente #%s%u%s | Offre : %s%u%s | Pair demandeur : %s%u%s\n",
+           COLOR_CYAN, COLOR_YELLOW, msg->numv, COLOR_CYAN,
+           COLOR_LIGHTGREEN, msg->prix, COLOR_CYAN,
+           COLOR_YELLOW, msg->id, COLOR_RESET);
+    printf("%s----------------------------------------%s\n", COLOR_RED, COLOR_RESET);
+}
 void handle_join_request(int udp_sock, PeerList *peers, struct sockaddr_in6 *sender_addr)
 {
+
     printf("%s[INFO]%s Nouvelle demande de connexion reçue.\n", COLOR_CYAN, COLOR_RESET);
     message *response = rejoindre_enchere_mess3(
         peers->self_id,
