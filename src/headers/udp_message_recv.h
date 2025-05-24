@@ -15,4 +15,5 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
 int handle_udp_liaison(int udp_sock, PeerList *peers);
 // void handle_peer_departure(PeerList *peers, message *msg);
 void handle_peer_departure(PeerList *peers, message *msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock, sale *sales_list,int cmpt);
+void handle_disparition(PeerList *peers,message **msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock,size_t count);
 #endif

@@ -289,6 +289,7 @@ message **buf2structs(char *buffer, size_t *count, size_t lenbuffer)
 // SECTION : Fonctions utilitaires
 void initialize_message(message *m)
 {
+    // printf("dans initialise\n");
     if (!m)
         return;
     m->code = 0;

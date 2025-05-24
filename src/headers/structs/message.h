@@ -25,7 +25,7 @@ typedef struct
     uint8_t ip[16];     // l'adresse IP (sur 16 octets) (psq on est en IPv6?)
     uint16_t port;      // numéro de port
     char cle[CLE_SIZE]; // clé
-    uint16_t ids_disparus[];
+    // uint16_t ids_disparus[];
 } message;
 
 

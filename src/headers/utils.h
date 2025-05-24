@@ -10,4 +10,5 @@ extern const char *COLOR_MAGENTA;
 extern const char *COLOR_CYAN;
 extern const char *COLOR_PINK;
 extern const char *COLOR_LIGHTGREEN;
+extern const char *PURPLE;
 #endif

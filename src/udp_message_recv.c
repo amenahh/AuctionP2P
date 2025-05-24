@@ -77,6 +77,16 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
     case 13:
         handle_peer_departure(peers, msg,buffer,sender_addr,udp_sock,sales_list,*cmpt_sale);
         break;
+    case 16:
+        printf("%s[DISPARITION]%s Le superviseur disparu !!\n",PURPLE,COLOR_RESET);
+        break;
+    case 18:
+        r=0;
+        size_t count = 0;
+        message **m = buf2structs(buffer,&count,r);
+        printf("%s[DISPARITION]%s Des pairs ont disparu !!\n",PURPLE,COLOR_RESET);
+        handle_disparition(peers,m,buffer,sender_addr,udp_sock,count);
+        break;
     default:
         printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
         break;
@@ -146,6 +156,7 @@ void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *
     }
     if (peers->peers[0].id != sales_list[i].superviseur_id)
     {
+        printf("chui bien dans handle_new_bid\n");
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
@@ -250,4 +261,27 @@ int handle_udp_liaison(int udp_sock, PeerList *peers)
         handle_join_request(udp_sock, peers, &sender_addr);
     }
     return 0;
+}
+
+
+void handle_disparition(PeerList *peers,message **msg,char *buffer,struct sockaddr_in6 sender_addr,int udp_sock,size_t count){
+    if (peers->self_id != msg[0]->id)
+    {
+        sleep(2);
+        // printf("je vais send au superviseur\n");
+        char *sig = calloc(SIG_SIZE, sizeof(char));
+        message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
+        send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
+        printf("j'ai envoyé au superviseuuuuuuuuuuur\n");
+        free(sig);
+        for (int i = 1; i<msg[0]->nb;i++){
+            printf("je rentre ds la boucle\n");
+            printf("id a supprimer de la liste = %d\n",msg[i]->id);
+            uint16_t id_disparu = msg[i]->id;
+            peer_list_remove(peers,id_disparu);
+        }
+    }
+    
+    printf("%s[DÉPART]%s Le pair %s%u%s a disparu du réseau.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, msg[0]->nb, COLOR_RESET);
+    //TODO enlever de la liste de tt le monde les disparus
 }
