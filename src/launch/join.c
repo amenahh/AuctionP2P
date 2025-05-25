@@ -227,7 +227,6 @@ void handle_code6_message(message *msg, PeerList *peers)
     }
 
     printf("Updated peer list with new peer ID %d\n", msg->id);
-    // print_peer_list(peers);
 }
 
 void handle_incoming_tcp(int tcp_sock, PeerList *peers)

@@ -12,7 +12,7 @@ typedef struct {
     size_t capacity;
     size_t count;
     uint16_t self_id;
-    uint8_t enchere_ip[16]; //TODO EST CE VRAIMENT NECESSAIRE PK PA SJUSTE HARD CODE 
+    uint8_t enchere_ip[16];
     uint16_t enchere_port;
 } PeerList;
 

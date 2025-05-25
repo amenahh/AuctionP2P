@@ -76,13 +76,9 @@ void section_g(int udp_sock, Peer *doit_rep, int pas_rep_cmp, Peer *ont_rep, int
         int rep = relance(udp_sock, a_envoyer, doit_rep[i], recu);
         if (rep == 0)
         {
-            // TODO section H
+            // section H
             disparus[*dispa_cmp] = doit_rep[i];
             *dispa_cmp = *dispa_cmp + 1;
-        }
-        else if (rep == -1)
-        {
-            // TODO erreur
         }
         else
         {
@@ -94,12 +90,11 @@ void section_g(int udp_sock, Peer *doit_rep, int pas_rep_cmp, Peer *ont_rep, int
             }
             else
             {
-                // TODO maybe impossible
                 continue;
             }
         }
     }
-    // free_message(recu);
+    free_message(recu);
 }
 
 int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, PeerList *peers)
@@ -340,11 +335,7 @@ int disparition_peer_lambda(int udp_sock, int id_sup, Peer *disparus, int *dispa
     }
     int rep_attendu = total_peer - *dispa_cmp;
     int cc = consensus(udp_sock, m, c, rep_attendu, peers);
-    if (cc < 0)
-    {
-        // TODO
-    }
-    else
+    if (cc > 0)
     {
         for (int i = 0; i < *dispa_cmp; i++)
         {

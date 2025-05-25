@@ -4,9 +4,8 @@
 
 #define MTU 1200 // < MTU
 #define MESS_SIZE 255
-#define SIG_SIZE 255 // TODO : à redéfinir
-#define CLE_SIZE 60  // TODO : à rédéfinir
-
+#define SIG_SIZE 255
+#define CLE_SIZE 60
 
 typedef struct
 {
@@ -27,7 +26,5 @@ typedef struct
     char cle[CLE_SIZE]; // clé
     // uint16_t ids_disparus[];
 } message;
-
-
 
 #endif

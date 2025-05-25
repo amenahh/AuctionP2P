@@ -22,17 +22,6 @@ void print_peer_info(Peer *peer)
     printf("ID: %u\n", peer->id);
     printf("IP Address: %s\n", ip_str);
     printf("Port: %d\n", peer->port);
-
-    // printf("Public Key (%zu bytes):\n", strlen(peer->public_key));
-    // printf("ASCII: ");
-    // for (int i = 0; i < 113 && peer->public_key[i] != '\0'; i++) {
-    //     isprint(peer->public_key[i]) ? putchar(peer->public_key[i]) : putchar('.');
-    // }
-    // printf("\nHEX: ");
-    // for (int i = 0; i < 113 && i < 20; i++) { // First 20 bytes only
-    //     printf("%02x ", (unsigned char)peer->public_key[i]);
-    // }
-    // printf("%s\n", strlen(peer->public_key) > 20 ? "..." : "");
 }
 
 PeerList *peer_list_create(size_t initial_capacity)
@@ -108,10 +97,8 @@ int peer_list_add(PeerList *list, Peer *peer)
 
 int peer_list_remove(PeerList *list, uint16_t id)
 {
-    // printf("dans peer liste remove\n");
     if (!list)
     {
-        // printf("pb de liste\n");
         return -1;
     }
 
@@ -128,7 +115,6 @@ int peer_list_remove(PeerList *list, uint16_t id)
             return 0;
         }
     }
-    // printf("pas trouvé\n");
     return -1; // Not found
 }
 

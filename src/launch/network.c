@@ -141,9 +141,6 @@ void print_ipv6_address(uint8_t ip[16])
         perror("inet_ntop failed");
         return;
     }
-
-    // ** DEBUG Print the IPv6 address
-    // printf("IPv6 Address: %s\n", ip_str);
 }
 
 int accept_tcp_connection(int tcp_sock)
@@ -162,11 +159,6 @@ int accept_tcp_connection(int tcp_sock)
     // Convert client IP to printable string for logging
     char client_ip[INET6_ADDRSTRLEN];
     inet_ntop(AF_INET6, &client_addr.sin6_addr, client_ip, INET6_ADDRSTRLEN);
-
-    // ** DEBUG
-    // printf("Accepted TCP connection from [%s]:%d\n",
-    //        client_ip,
-    //        ntohs(client_addr.sin6_port));
 
     return client_sock;
 }
@@ -236,9 +228,6 @@ ssize_t send_message_udp_multicast(int udp_sock, char *buffer, int len, char *ip
 
 int send_message_udp_unicast(int udp_sock, message *msg, struct sockaddr_in6 *dest_addr)
 {
-    // Convert the message struct to a byte buffer
-    // printf("I am going to send a CODE 4 in UDP UNICAST to the person who just connected and this is the msg : \n");
-    // print_message(*msg);
     char buffer[sizeof(message)];
     int r = struct2buf(msg, buffer); // Using your existing struct2buf function
 
@@ -312,7 +301,6 @@ int receive_message_udp_and_extract_adr(int sock, message **msg, struct sockaddr
 
 int receive_message_tcp(int sock, char *buf, int timeout_sec)
 {
-    // printf("Inside the received_message_tcp method\n");
     fd_set fds;
     FD_ZERO(&fds);
     FD_SET(sock, &fds);
