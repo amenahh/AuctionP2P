@@ -31,8 +31,7 @@ message *processus_consensus_mess1(uint16_t id, char *mess, char *sig)
 }
 
 // Message envoyé par le superviseur
-// message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig, Peer **peers_sig, uint16_t id_sup)
-message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
+message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig, u_int16_t id)
 {
 
     // printf("nb: %u\n", nb);
@@ -58,14 +57,13 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
     }
     initialize_message(msgs[0]);
     msgs[0]->code = 2;
-    msgs[0]->id = 67; // ID du superviseur
+    msgs[0]->id = id; // ID du superviseur
     msgs[0]->nb = nb;
     msgs[0]->lmess = strlen(mess);
     msgs[0]->lsig = strlen(sig);
     strncpy(msgs[0]->mess, mess, MESS_SIZE - 1);
     strncpy(msgs[0]->sig, sig, SIG_SIZE - 1);
 
-    // Signatures individuelles des pairs
     if (nb <= 3)
     {
         printf("ya moins de 4 pairs\n");
@@ -76,14 +74,13 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig)
             msgs[i] = signature_individuelle(i, "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm");
             if (!msgs[i])
             {
-                free_messages(msgs, i); // Libère les messages déjà alloués
+                free_messages(msgs, i);
                 return NULL;
             }
         }
     }
     else
     {
-        printf("ya plus de 20\n");
         // TODO : à gérer plus tard > de 4 pairs
         msgs[0]->code = 20;
     }
@@ -206,7 +203,6 @@ message *rejoindre_enchere_mess5(uint16_t id, uint8_t ip[16], uint16_t port, cha
     return m;
 }
 
-// TODO : peut etre donner direct a la fonction le tableau des paires ( à gamberger )
 message **rejoindre_enchere_mess6(PeerList *peers)
 {
     if (!peers || peers->count == 0)
@@ -217,7 +213,6 @@ message **rejoindre_enchere_mess6(PeerList *peers)
     if (!msgs)
         return NULL;
 
-    // Header (infos globales)
     msgs[0] = malloc(sizeof(message));
     if (!msgs[0])
     {
@@ -230,7 +225,6 @@ message **rejoindre_enchere_mess6(PeerList *peers)
     msgs[0]->port = peers->enchere_port;
     msgs[0]->nb = peers->count;
 
-    // Remplir les messages pour chaque pair à partir de l'index 1
     for (size_t i = 0; i < peers->count; i++)
     {
         msgs[i + 1] = suffixe_info(
@@ -364,7 +358,7 @@ message *disparition_superviseur(uint16_t id, uint32_t numv)
     m->numv = numv;
     return m;
 }
-// TODO : soit lui donner en arg un tableau avec les id des disparus soit le tableau est une var globale
+
 message **disparition_pair(uint16_t id, uint16_t nb, Peer *disparus, int *cmp)
 {
     // printf("dans disparition_pair\n");
@@ -388,6 +382,5 @@ message **disparition_pair(uint16_t id, uint16_t nb, Peer *disparus, int *cmp)
         printf("disparu : %d\n", disparus[i - 1].id);
         m[i]->id = disparus[i - 1].id;
     }
-    // TODO : faire une concaténation
     return m;
 }

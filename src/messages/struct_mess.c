@@ -83,7 +83,7 @@ message *buf2struct(char *buffer, int *len)
     message *m = malloc(sizeof(message));
     if (m == NULL)
     {
-        return NULL; // Échec de l'allocation
+        return NULL;
     }
     initialize_message(m);
     *len = 0;
@@ -113,7 +113,7 @@ message *buf2struct(char *buffer, int *len)
 
     // Signature
     memcpy(m->sig, buffer + *len, m->lsig);
-    m->sig[m->lsig] = '\0'; // Assure la terminaison si nécessaire
+    m->sig[m->lsig] = '\0';
     *len += m->lsig;
 
     // Nombre de pairs
@@ -192,7 +192,6 @@ message *buf2struct(char *buffer, int *len)
     return m;
 }
 
-// SECTION : Conversion tableau de structures -> buffer
 int structs2buf(message **msgs, int count, char *buffer)
 {
     int total_size = 0;
@@ -203,7 +202,7 @@ int structs2buf(message **msgs, int count, char *buffer)
         int msg_size = struct2buf(msgs[i], buffer + total_size);
         if (msg_size < 0)
         {
-            return -1; // Erreur de sérialisation
+            return -1;
         }
 
         if (total_size + msg_size > MTU)
@@ -215,11 +214,11 @@ int structs2buf(message **msgs, int count, char *buffer)
         // Si ce n'est pas le dernier message, on retire \r\n
         if (i < count - 1)
         {
-            total_size += msg_size - 2; // -2 pour ignorer \r\n entre les messages
+            total_size += msg_size - 2;
         }
         else
         {
-            total_size += msg_size; // On garde \r\n pour le dernier message
+            total_size += msg_size;
         }
     }
 
@@ -230,7 +229,7 @@ message **buf2structs(char *buffer, size_t *count, size_t lenbuffer)
 {
     *count = 0;
     size_t index = 0;
-    size_t capacity = 4; // Capacité initiale
+    size_t capacity = 4;
 
     message **msgs = malloc(capacity * sizeof(message *));
     if (!msgs)
@@ -264,16 +263,6 @@ message **buf2structs(char *buffer, size_t *count, size_t lenbuffer)
         // Avancer l'index et incrémenter le compteur
         index += read;
         (*count)++;
-
-        // Gérer le cas où il n'y a pas de \r\n entre les messages
-        // Si nous sommes à la fin des données ou s'il y a un \r\n, ne rien faire
-        // Sinon, chercher si le message suivant commence par un code valide
-        // if (index < lenbuffer && !(buffer[index - 2] == '\r' && buffer[index - 1] == '\n'))
-        // {
-        //     // Aucun \r\n détecté alors que nous ne sommes pas à la fin du buffer
-        //     // Cela peut arriver car structs2buf() supprime \r\n entre les messages
-        //     printf("Pas de \\r\\n détecté à l'index %d, continuons la lecture\n", index);
-        // }
     }
 
     // Ajuster la taille finale du tableau
@@ -286,10 +275,9 @@ message **buf2structs(char *buffer, size_t *count, size_t lenbuffer)
 
     return msgs;
 }
-// SECTION : Fonctions utilitaires
+
 void initialize_message(message *m)
 {
-    // printf("dans initialise\n");
     if (!m)
         return;
     m->code = 0;

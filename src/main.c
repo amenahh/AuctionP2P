@@ -120,11 +120,6 @@ int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers
             {
                 printf("%s[INFO]%s Déconnexion du réseau. À bientôt !\n", COLOR_CYAN, COLOR_RESET);
                 message *m = quitter_enchere(peers->self_id);
-                // char buf[MTU];
-                // int r = struct2buf(m, buf);
-                // int s = send_message_to_liaison_addr(udp_sock, buf, r);
-                // if (s < 0)
-                //     perror("send udp");
                 message *final[1] = {m};
                 int c = consensus(udp_enchere, final, 1, peers->count, peers);
                 if (c < 0)

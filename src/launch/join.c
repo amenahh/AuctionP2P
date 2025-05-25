@@ -87,6 +87,7 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer)
     if (confirm_msg->code == 51)
     { // ID_CHANGED_CODE
         peers->self_id = confirm_msg->id;
+        peers->peers[0].id = confirm_msg->id;
         printf("Assigned new ID: %d\n", peers->self_id);
     }
     else
@@ -278,7 +279,7 @@ void handle_new_peer_connection(int client_sock, message *request, PeerList *pee
     message *response = malloc(sizeof(message));
     if (peer_list_find(peers, request->id))
     {
-        uint16_t new_id = 1;
+        uint16_t new_id = rand() % 65535 + 1;
         while (peer_list_find(peers, new_id))
             new_id++;
         response = identifiant_non_valide(new_id);
@@ -324,6 +325,8 @@ void broadcast_to_peers(PeerList *peers, message *msg, uint16_t exclude_id)
 
 void add_peer_to_list(PeerList *peers, message *request)
 {
+    if (request->id == peers->self_id)
+        return;
     Peer new_peer = {
         .id = request->id,
         .port = request->port};

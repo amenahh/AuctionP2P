@@ -32,8 +32,6 @@ int sale_is_active(sale v)
 
 int find_sale(uint32_t num_vente, sale *sales_list, int cmpt_sale)
 {
-    // printf("cmpt_sale = %d\n",cmpt_sale);
-    // printf("num_vente = %d\n",num_vente);
     for (int i = 0; i < cmpt_sale; i++)
     {
         if (sales_list[i].num_vente == num_vente)

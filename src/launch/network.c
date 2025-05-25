@@ -17,20 +17,6 @@
 #include <net/if.h>
 #include <errno.h>
 
-/* Prend en compte les tarsnitions big endian - little endian */
-void convert_ip(uint16_t ip16[8], uint8_t ip8[16])
-{
-    for (int i = 0; i < 8; i++)
-    {
-        // Convert from network byte order (big-endian) to host byte order
-        uint16_t corrected = ntohs(ip16[i]);
-
-        // Now split into bytes
-        ip8[i * 2] = (corrected >> 8) & 0xFF; // High byte
-        ip8[i * 2 + 1] = corrected & 0xFF;    // Low byte
-    }
-}
-
 int create_udp_socket(char *mcast_addr, uint16_t port, char *iface)
 {
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
@@ -286,8 +272,20 @@ int send_message_udp_unicast(int udp_sock, message *msg, struct sockaddr_in6 *de
 
 ssize_t send_message(int sock, int len, char *buf)
 {
-    return send(sock, buf, len, 0);
+    ssize_t total_sent = 0;
+    while (total_sent < len)
+    {
+        ssize_t sent = send(sock, buf + total_sent, len - total_sent, 0);
+        if (sent <= 0)
+        {
+
+            return -1;
+        }
+        total_sent += sent;
+    }
+    return total_sent;
 }
+
 int receive_message_udp_and_extract_adr(int sock, message **msg, struct sockaddr_in6 *src_addr, socklen_t *addrlen, int timeout_sec)
 {
     fd_set fds;
@@ -315,7 +313,6 @@ int receive_message_udp_and_extract_adr(int sock, message **msg, struct sockaddr
     return 1;
 }
 
-// TODO : retourner le buffer
 int receive_message_tcp(int sock, char *buf, int timeout_sec)
 {
     // printf("Inside the received_message_tcp method\n");
@@ -329,15 +326,14 @@ int receive_message_tcp(int sock, char *buf, int timeout_sec)
     if (ready <= 0)
     {
         printf("We have a timeout or an error\n");
-        return ready; // Timeout or error
+        return ready;
     }
     // TODO : faire une boucle de lecture
     int len = recv(sock, buf, MTU, 0);
     if (len <= 0)
     {
-        // printf("IT IS -1\n");
         perror("tcp recv");
-        return 0; // Error or connection closed
+        return 0;
     }
 
     return len;

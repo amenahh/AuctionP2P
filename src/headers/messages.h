@@ -41,12 +41,13 @@ message *signature_individuelle(uint16_t id, char *sig);
  * @param nb nombre de pairs ayant signé le message
  * @param mess le message
  * @param sig signature du superviseur
+ * @param id_sup id du superviseur
  *
  * @warning  malloc effectué ici donc faut free.
  *
  * @return tableau de pointeur structure (car on concatène plusieurs message (voir struct_mess pour des methodes de sérialisation et désérialisation de ces tableaux ))
  */
-message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig);
+message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig, uint16_t id_sup);
 
 // ^ Rejoindre une enchère
 /**

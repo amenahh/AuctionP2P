@@ -76,6 +76,10 @@ int peer_list_add(PeerList *list, Peer *peer)
     {
         if (list->peers[i].id == peer->id)
         {
+            if (i == 0)
+            {
+                return -1;
+            }
             printf("Updating existing peer: ID %u\n", peer->id);
             // Update existing peer
             list->peers[i] = *peer;
@@ -105,7 +109,8 @@ int peer_list_add(PeerList *list, Peer *peer)
 int peer_list_remove(PeerList *list, uint16_t id)
 {
     // printf("dans peer liste remove\n");
-    if (!list){
+    if (!list)
+    {
         // printf("pb de liste\n");
         return -1;
     }

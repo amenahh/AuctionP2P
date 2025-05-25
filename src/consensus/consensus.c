@@ -273,7 +273,7 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
 
     // on a reçu le message de tt le monde
     // printf("cmp_rep :%d\n", cmp_rep);
-    message **a_envoyer = processus_consensus_mess4(*cmp_rep, m_pair_Q[0]->mess, m_pair_Q[0]->sig);
+    message **a_envoyer = processus_consensus_mess4(*cmp_rep, m_pair_Q[0]->mess, m_pair_Q[0]->sig, m_pair_Q[0]->id);
     printf("chui après la construction du mess\n");
     char buf[MTU];
     int t = structs2buf(a_envoyer, *cmp_rep, buf);

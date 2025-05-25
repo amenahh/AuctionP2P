@@ -146,8 +146,6 @@ int handle_bid(PeerList *peers, sale *sales_list, int *vente, time_t *last_enche
     }
     int i = find_sale(msg->numv, sales_list, *cmpt_sale);
 
-    // Verifier que la liste de vente est vide et si c'est le cas
-
     if (peers->self_id == sales_list[i].superviseur_id)
     {
         *vente = 2;
@@ -290,27 +288,17 @@ void handle_disparition(PeerList *peers, message **msg, char *buffer, struct soc
 {
     if (peers->self_id != msg[0]->id)
     {
-        sleep(2);
-        // printf("je vais send au superviseur\n");
+        sleep(1);
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
-        printf("j'ai envoyé au superviseuuuuuuuuuuur\n");
         free(sig);
-        printf("nb : %d\n", msg[0]->nb);
-        if (msg[1] == NULL)
-        {
-            printf("je suis null\n");
-        }
+
         for (int i = 1; i <= msg[0]->nb; i++)
         {
-            printf("je rentre ds la boucle\n");
-            printf("id a supprimer de la liste = %d\n", msg[i]->id);
             uint16_t id_disparu = msg[i]->id;
             peer_list_remove(peers, id_disparu);
         }
     }
-
     printf("%s[DÉPART]%s Le pair %s%u%s a disparu du réseau.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, msg[0]->nb, COLOR_RESET);
-    // TODO enlever de la liste de tt le monde les disparus
 }
