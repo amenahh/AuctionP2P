@@ -69,6 +69,7 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer)
     if (send_message(tcp_sock, r, buf) < 0)
     {
         perror("Failed to send connection request");
+        free_message(conn_req);
         close_socket(tcp_sock);
         return -1;
     }
@@ -79,6 +80,7 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer)
     {
         perror("Failed to receive ID confirmation");
         close_socket(tcp_sock);
+        free_message(conn_req);
         return -1;
     }
 
@@ -94,6 +96,7 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer)
     {
         printf("RECEIVED CODE: %d\n", confirm_msg->code);
     }
+    free_message(conn_req);
     free_message(confirm_msg);
     return tcp_sock; // Return open socket if successful
 }
@@ -302,6 +305,7 @@ void handle_new_peer_connection(int client_sock, message *request, PeerList *pee
     printf("%s[TCP]%s Pair ajouté (ID : %u)\n", COLOR_CYAN, COLOR_RESET, request->id);
     send_peer_list(client_sock, peers);
 
+    free_message(response);
     close_socket(client_sock);
 }
 

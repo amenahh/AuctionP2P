@@ -34,7 +34,6 @@ message *processus_consensus_mess1(uint16_t id, char *mess, char *sig)
 message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig, u_int16_t id)
 {
 
-    // printf("nb: %u\n", nb);
     if (nb == 0)
         return NULL;
 
@@ -66,12 +65,11 @@ message **processus_consensus_mess4(uint16_t nb, char *mess, char *sig, u_int16_
 
     if (nb <= 3)
     {
-        printf("ya moins de 4 pairs\n");
         for (int i = 1; i <= nb; i++)
         {
             msgs[i] = malloc(sizeof(message));
             initialize_message(msgs[i]);
-            msgs[i] = signature_individuelle(i, "YfZ2qMNsH39bKoA7tVXJgCRWi5mLupQDeFxP0YBnLrUSzTcO4jkdG1hvExMl3AwKaTBcfZNhxVqPdYoCR7MgLnJuKizWyxHsO80apXK5vGtEbJt2NYLQUmoi39HwFzVRqfSTkuMdIpWecAn47BOxs5yZLP2MgU1tdJKaxnhyFmq3ObRlCgzYijVwvxCmDZKq6olHpUJNb3E2xatPfM9guvKT7QsybchNAFLWo5EVXrqiYBzlSm1pGOjdMRfWUm");
+            msgs[i] = signature_individuelle(i, "signature");
             if (!msgs[i])
             {
                 free_messages(msgs, i);
@@ -361,13 +359,16 @@ message *disparition_superviseur(uint16_t id, uint32_t numv)
 
 message **disparition_pair(uint16_t id, uint16_t nb, Peer *disparus, int *cmp)
 {
-    // printf("dans disparition_pair\n");
     message **m = malloc(sizeof(message) * (*cmp + 1));
     if (!m)
         return NULL;
     m[0] = malloc(sizeof(message));
+    if (m[0] == NULL)
+    {
+        perror("malloc disparition_pair");
+        return NULL;
+    }
     initialize_message(m[0]);
-    // printf("chui après initialise\n");
     m[0]->code = 18;
     m[0]->id = id;
     m[0]->nb = nb;
@@ -376,10 +377,6 @@ message **disparition_pair(uint16_t id, uint16_t nb, Peer *disparus, int *cmp)
     {
         m[i] = malloc(sizeof(message));
         initialize_message(m[i]);
-        // if (disparus[i] == NULL){
-        //     printf("y'a un prob\n");
-        // }
-        printf("disparu : %d\n", disparus[i - 1].id);
         m[i]->id = disparus[i - 1].id;
     }
     return m;

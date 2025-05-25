@@ -93,6 +93,14 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
     case 15:
         handle_mauvaise_enchere(msg);
         break;
+    case 14:
+        printf("%s[REFUS ENCHÈRE]%s L'enchère a été %sREFUSÉE%s car concurrente avec une autre enchère !\n", COLOR_RED, COLOR_RESET, COLOR_RED, COLOR_RESET);
+        printf("%s→ Vente #%s%u%s | Offre : %s%u%s | Pair demandeur : %s%u%s\n",
+               COLOR_CYAN, COLOR_YELLOW, msg->numv, COLOR_CYAN,
+               COLOR_LIGHTGREEN, msg->prix, COLOR_CYAN,
+               COLOR_YELLOW, msg->id, COLOR_RESET);
+        printf("%s----------------------------------------%s\n", COLOR_RED, COLOR_RESET);
+        break;
     default:
         printf("%s[INFO]%s Code message inconnu : %d\n", COLOR_RED, COLOR_RESET, msg->code);
         break;
@@ -108,7 +116,7 @@ void handle_mauvaise_enchere(message *msg)
     last_refused_numv = msg->numv;
     last_refused_id = msg->id;
 
-    printf("%s[REFUS ENCHÈRE]%s La vente a été %sREFUSÉE%s pour cause de prix trop bas !\n", COLOR_RED, COLOR_RESET, COLOR_RED, COLOR_RESET);
+    printf("%s[REFUS ENCHÈRE]%s L'enchère a été %sREFUSÉE%s pour cause de prix trop bas !\n", COLOR_RED, COLOR_RESET, COLOR_RED, COLOR_RESET);
     printf("%s→ Vente #%s%u%s | Offre : %s%u%s | Pair demandeur : %s%u%s\n",
            COLOR_CYAN, COLOR_YELLOW, msg->numv, COLOR_CYAN,
            COLOR_LIGHTGREEN, msg->prix, COLOR_CYAN,
@@ -180,7 +188,7 @@ void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
-
+        free_message(msg_peer);
         free(sig);
     }
     if (i >= 0)
@@ -217,6 +225,7 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
+        free_message(msg_peer);
         free(sig);
     }
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n\n", COLOR_MAGENTA, COLOR_RESET, msg->numv);
@@ -242,6 +251,7 @@ void handle_peer_departure(PeerList *peers, message *msg, char *buffer, struct s
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
+        free_message(msg_peer);
         free(sig);
     }
     printf("%s[DÉPART]%s Le pair %s%u%s a quitté le réseau.\n", COLOR_CYAN, COLOR_RESET, COLOR_YELLOW, id, COLOR_RESET);
@@ -281,6 +291,7 @@ int handle_udp_liaison(int udp_sock, PeerList *peers)
     {
         handle_join_request(udp_sock, peers, &sender_addr);
     }
+    free_message(msg);
     return 0;
 }
 
@@ -293,6 +304,7 @@ void handle_disparition(PeerList *peers, message **msg, char *buffer, struct soc
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
         free(sig);
+        free_message(msg_peer);
 
         for (int i = 1; i <= msg[0]->nb; i++)
         {

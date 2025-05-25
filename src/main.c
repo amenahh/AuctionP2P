@@ -241,6 +241,7 @@ int main()
 
     close_socket(udp_sock);
     close_socket(tcp_sock);
+    close_socket(udp_enchere);
     peer_list_destroy(peers);
 
     return EXIT_SUCCESS;

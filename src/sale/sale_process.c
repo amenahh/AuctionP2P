@@ -21,6 +21,9 @@
 #include <errno.h>
 #include <time.h>
 
+static int consensus_en_cours = 0; // 0 = non, 1 = oui
+static uint32_t vente_consensus = 0;
+
 void demander_prix_numvente(uint32_t info[2], sale *sales_list, int cmpt_sale)
 {
     printf("\n================== Ventes actives ==================\n");
@@ -126,6 +129,7 @@ message *encherir(uint32_t info[2], int udp_sock, PeerList *list, sale *sales_li
         free_message(m);
         return NULL;
     }
+    free_message(m);
     return m;
 }
 
@@ -139,26 +143,8 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
     }
     if (sales_list[i].superviseur_id == me_id && msg_copy->code == 9)
     {
-        if (sale_is_active(sales_list[i]) && (sales_list[i].prix_courant < msg_copy->prix))
-        {
-            printf("\n%s[SUCCÈS]%s Nouvelle enchère acceptée pour la vente #%u.\n", COLOR_GREEN, COLOR_RESET, msg_copy->numv);
-            encherir_superviseur(msg_copy);
-            sale_update(&sales_list[i], msg_copy->prix, msg_copy->id);
-            printf("%s[Mise à jour]%s Vente #%u | Prix courant : %s%u%s | Enchérisseur : %s%u%s\n\n",
-                   COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente,
-                   COLOR_LIGHTGREEN, sales_list[i].prix_courant, COLOR_RESET,
-                   COLOR_LIGHTGREEN, sales_list[i].encherisseur_en_tete, COLOR_RESET);
 
-            message *final[1] = {msg_copy};
-            int c = consensus(udp_sock, final, 1, nombre_peer, peers);
-            if (c < 0)
-                printf("%s[ERREUR]%s Consensus échoué.\n\n", COLOR_RED, COLOR_RESET);
-            else
-                printf("%s[CONSENSUS]%s Consensus validé.\n\n", COLOR_BLUE, COLOR_RESET);
-
-            *last_enchere = time(NULL);
-        }
-        else if (sales_list[i].prix_courant >= msg_copy->prix)
+        if (sales_list[i].prix_courant >= msg_copy->prix)
         {
             message *m = rejet_enchere(15, msg_copy->id, msg_copy->numv, msg_copy->prix);
             char buffer[MTU];
@@ -167,9 +153,49 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
             if (s < 0)
             {
                 perror("send dans verifier_enchere");
+                free_message(m);
                 return -1;
             }
+            free_message(m);
+            return 0;
         }
+
+        if (consensus_en_cours && vente_consensus == msg_copy->numv)
+        {
+            message *m = rejet_enchere(14, msg_copy->id, msg_copy->numv, msg_copy->prix);
+            char buffer[MTU];
+            int r = struct2buf(m, buffer);
+            int s = send_message_udp_multicast(udp_sock, buffer, r, ENCHERE_IP, ENCHERE_PORT);
+            if (s < 0)
+            {
+                perror("send dans verifier_enchere");
+                free_message(m);
+                return -1;
+            }
+            printf("%s[REFUS]%s Offre concurrente refusée (consensus en cours) pour la vente #%u.\n", COLOR_RED, COLOR_RESET, msg_copy->numv);
+            free_message(m);
+            return 0;
+        }
+
+        *last_enchere = time(NULL);
+        consensus_en_cours = 1;
+        vente_consensus = msg_copy->numv;
+        printf("\n%s[SUCCÈS]%s Nouvelle enchère acceptée pour la vente #%u.\n", COLOR_GREEN, COLOR_RESET, msg_copy->numv);
+        encherir_superviseur(msg_copy);
+        sale_update(&sales_list[i], msg_copy->prix, msg_copy->id);
+        printf("%s[Mise à jour]%s Vente #%u | Prix courant : %s%u%s | Enchérisseur : %s%u%s\n\n",
+               COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente,
+               COLOR_LIGHTGREEN, sales_list[i].prix_courant, COLOR_RESET,
+               COLOR_LIGHTGREEN, sales_list[i].encherisseur_en_tete, COLOR_RESET);
+
+        message *final[1] = {msg_copy};
+        int c = consensus(udp_sock, final, 1, nombre_peer, peers);
+        if (c < 0)
+            printf("%s[ERREUR]%s Consensus échoué.\n\n", COLOR_RED, COLOR_RESET);
+        else
+            printf("%s[CONSENSUS]%s Consensus validé.\n\n", COLOR_BLUE, COLOR_RESET);
+
+        consensus_en_cours = 0;
     }
     return 0;
 }
@@ -197,7 +223,7 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
     *last_enchere = time(NULL);
 
     printf("\n%s[ALERTE]%s 30 secondes sans nouvelle enchère sur la vente #%u.\n\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
-
+    free_message(m);
     return 0;
 }
 
@@ -257,4 +283,5 @@ void finalisation_enchere(message *msg_copy, sale *sales_list, int udp_sock, int
            COLOR_LIGHTGREEN, sales_list[i].prix_courant, COLOR_RESET,
            COLOR_LIGHTGREEN, id, COLOR_RESET);
     printf("%s[CLÔTURE]%s Vente #%u clôturée.\n\n", COLOR_MAGENTA, COLOR_RESET, sales_list[i].num_vente);
+    free_message(m);
 }
