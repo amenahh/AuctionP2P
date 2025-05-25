@@ -36,15 +36,15 @@ int inputUser(int stdin_fd)
         if (newline)
             *newline = '\0';
 
-        if (strcmp(buf, "init vente") == 0)
+        if (strstr(buf, "init vente") != NULL)
             return 1;
-        else if (strcmp(buf, "encherir") == 0)
+        else if (strstr(buf, "encherir") != NULL)
             return 2;
-        else if (strcmp(buf, "pairs") == 0)
+        else if (strstr(buf, "pairs") != NULL)
             return 3;
-        else if (strcmp(buf, "exit") == 0)
+        else if (strstr(buf, "exit") != NULL)
             return 4;
-        else if (strcmp(buf, "ventes") == 0)
+        else if (strstr(buf, "ventes") != NULL)
             return 5;
         else
         {
@@ -118,18 +118,15 @@ int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers
             }
             else if (i == 4)
             {
-                printf("%s[INFO]%s Déconnexion du réseau. À bientôt !\n", COLOR_CYAN, COLOR_RESET);
                 message *m = quitter_enchere(peers->self_id);
                 message *final[1] = {m};
                 int c = consensus(udp_enchere, final, 1, peers->count, peers);
                 if (c < 0)
                 {
                     printf("le consensus s'est mal passé pour exit\n");
+                    break;
                 }
-                else
-                {
-                    printf("le consensus s'est bien passé pr exit\n");
-                }
+                printf("%s[INFO]%s Déconnexion du réseau. À bientôt !\n", COLOR_CYAN, COLOR_RESET);
                 break;
             }
             else if (i == 5)
@@ -179,7 +176,7 @@ int main_event_loop(int udp_sock, int tcp_sock, int udp_enchere, PeerList *peers
                 vente = 3;
                 continue;
             }
-            if (vente == 3 && time(NULL) - last_enchere >= 2)
+            if (vente == 3 && time(NULL) - last_enchere >= 30)
             {
                 finalisation_enchere(msg_copy, sales_list, udp_enchere, cmpt_sale, peers->count, peers);
                 vente = -1;

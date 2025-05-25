@@ -99,7 +99,7 @@ void section_g(int udp_sock, Peer *doit_rep, int pas_rep_cmp, Peer *ont_rep, int
             }
         }
     }
-    free_message(recu);
+    // free_message(recu);
 }
 
 int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, PeerList *peers)
@@ -148,9 +148,7 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
     while (total < total_Peer - 1)
     {
         memset(&recu, 0, sizeof(recu));
-        struct sockaddr_in6 sender;
-        socklen_t senderlen;
-        int r = receive_message_udp_and_extract_adr(udp_sock, &recu, &sender, &senderlen, 5);
+        int r = receive_message_udp_and_extract_adr(udp_sock, &recu, NULL, NULL, 5);
         if (r == 0)
         {
             Peer *doit_rep = malloc(sizeof(Peer) * total_Peer);
@@ -169,15 +167,52 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
                 }
             }
             Peer *ont_rep = malloc(sizeof(Peer) * total_Peer);
-            if (cmp_rep == NULL)
+            if (ont_rep == NULL)
             {
                 perror("malloc");
+                free(doit_rep);
+                free(cmp_rep);
+                free_message(recu);
+                free(ids);
                 return -1;
             }
             int *rep_peer = malloc(sizeof(int));
+            if (rep_peer == NULL)
+            {
+                perror("malloc");
+                free(doit_rep);
+                free(ont_rep);
+                free(cmp_rep);
+                free_message(recu);
+                free(ids);
+                return -1;
+            }
             *rep_peer = 0;
             Peer *disparu = malloc(sizeof(Peer) * total_Peer);
+            if (disparu == NULL)
+            {
+                perror("malloc");
+                free(doit_rep);
+                free(ont_rep);
+                free(rep_peer);
+                free(cmp_rep);
+                free_message(recu);
+                free(ids);
+                return -1;
+            }
             int *dispa_cmp = malloc(sizeof(int));
+            if (dispa_cmp == NULL)
+            {
+                perror("malloc");
+                free(doit_rep);
+                free(ont_rep);
+                free(rep_peer);
+                free(disparu);
+                free(cmp_rep);
+                free_message(recu);
+                free(ids);
+                return -1;
+            }
             *dispa_cmp = 0;
             section_g(udp_sock, doit_rep, pas_rep_cmp, ont_rep, rep_peer, m_pair_Q[0], disparu, dispa_cmp);
 
@@ -190,6 +225,7 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
             if (*dispa_cmp > 0)
             {
                 disparition_peer_lambda(udp_sock, peers->self_id, disparu, dispa_cmp, total_Peer, peers);
+                total += *dispa_cmp;
             }
         }
         else if (r == -1)
@@ -207,22 +243,33 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
                 *cmp_rep = *cmp_rep + 1;
                 total++;
             }
+            else if (recu->code == 9)
+            {
+                message *m = rejet_enchere(14, recu->id, recu->numv, recu->prix);
+                char buf_rejet[MTU];
+                int r = struct2buf(m, buf_rejet);
+
+                int s = send_message_udp_multicast(udp_sock, buf_rejet, r, ENCHERE_IP, ENCHERE_PORT);
+                if (s < 0)
+                {
+                    perror("send");
+                    free_message(m);
+                    free(cmp_rep);
+                    free_message(recu);
+                    free(ids);
+                    return -1;
+                }
+                free_message(m);
+                continue;
+            }
             else
             {
-                if (recu->code == 9)
-                {
-                    message *m = rejet_enchere(14, recu->id, recu->numv, recu->prix);
-                    char buf_rejet[MTU];
-                    int r = struct2buf(m, buf_rejet);
-
-                    int s = send_message_udp_multicast(udp_sock, buf_rejet, r, ENCHERE_IP, ENCHERE_PORT);
-                    if (s < 0)
-                    {
-                        perror("send");
-                    }
-                    continue;
-                }
                 Peer *doit_rep = malloc(sizeof(Peer) * total_Peer);
+                if (doit_rep == NULL)
+                {
+                    perror("malloc");
+                    return -1;
+                }
                 int pas_rep_cmp = 0;
                 for (size_t i = 0; i < peers->count; i++)
                 {
@@ -262,15 +309,21 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
     int t = structs2buf(a_envoyer, *cmp_rep, buf);
     if (t < 0)
     {
+        free_messages(a_envoyer, *cmp_rep);
+        free(cmp_rep);
+        free_message(recu);
+        free(ids);
         return -1;
     }
     s = send_message_udp_multicast(udp_sock, buf, t, ENCHERE_IP, ENCHERE_PORT);
     if (s < 0)
     {
+        free_messages(a_envoyer, *cmp_rep);
+        free(cmp_rep);
+        free_message(recu);
+        free(ids);
         return -1;
     }
-    free_messages(a_envoyer, *cmp_rep);
-    free_message(recu);
     return 0;
 }
 
@@ -295,11 +348,9 @@ int disparition_peer_lambda(int udp_sock, int id_sup, Peer *disparus, int *dispa
     {
         for (int i = 0; i < *dispa_cmp; i++)
         {
-            printf("id disparuuuuuu : %d\n", disparus[i].id);
             peer_list_remove(peers, disparus[i].id);
         }
     }
-    free_messages(m, *dispa_cmp);
     return cc;
 }
 

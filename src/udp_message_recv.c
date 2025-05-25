@@ -84,11 +84,10 @@ message *handle_udp_message(int udp_sock, PeerList *peers, sale *sales_list, int
         printf("%s[DISPARITION]%s Le superviseur disparu !!\n", PURPLE, COLOR_RESET);
         break;
     case 18:
-        // r = 0;
         size_t count = 0;
         message **m = buf2structs(buffer, &count, n);
         printf("%s[DISPARITION]%s Des pairs ont disparu !!\n", PURPLE, COLOR_RESET);
-        handle_disparition(peers, m, buffer, sender_addr, udp_sock, count);
+        handle_disparition(peers, m, buffer, sender_addr, udp_sock);
         break;
     case 15:
         handle_mauvaise_enchere(msg);
@@ -184,7 +183,6 @@ void handle_new_bid(PeerList *peers, sale *sales_list, int *cmpt_sale, message *
     }
     if (peers->peers[0].id != sales_list[i].superviseur_id)
     {
-        printf("chui bien dans handle_new_bid\n");
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
@@ -221,7 +219,6 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
     }
     if (peers->peers[0].id != sales_list[i].superviseur_id)
     {
-        printf("chui bien ici je vais send\n");
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
@@ -233,7 +230,6 @@ void handle_closure(PeerList *peers, message *msg, char *buffer, struct sockaddr
 
 void handle_peer_departure(PeerList *peers, message *msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, sale *sales_list, int cmpt)
 {
-    printf("handle_peer_departure\n");
     int id = msg->id;
     sale *vente = is_superv(id, sales_list, cmpt);
     if (vente != NULL)
@@ -247,7 +243,6 @@ void handle_peer_departure(PeerList *peers, message *msg, char *buffer, struct s
     }
     if (peers->peers[0].id != msg->id)
     {
-        printf("je vais send au superviseur\n");
         char *sig = calloc(SIG_SIZE, sizeof(char));
         message *msg_peer = processus_consensus_mess1(peers->self_id, buffer, sig);
         send_message_udp_unicast(udp_sock, msg_peer, &sender_addr);
@@ -295,7 +290,7 @@ int handle_udp_liaison(int udp_sock, PeerList *peers)
     return 0;
 }
 
-void handle_disparition(PeerList *peers, message **msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, size_t count)
+void handle_disparition(PeerList *peers, message **msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock)
 {
     if (peers->self_id != msg[0]->id)
     {

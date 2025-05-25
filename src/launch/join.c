@@ -92,10 +92,6 @@ int try_connect_and_handshake(PeerList *peers, Peer *peer)
         peers->peers[0].id = confirm_msg->id;
         printf("Assigned new ID: %d\n", peers->self_id);
     }
-    else
-    {
-        printf("RECEIVED CODE: %d\n", confirm_msg->code);
-    }
     free_message(conn_req);
     free_message(confirm_msg);
     return tcp_sock; // Return open socket if successful
@@ -242,7 +238,7 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers)
         fprintf(stderr, "%s[ERREUR]%s Connexion TCP refusée\n", COLOR_RED, COLOR_RESET);
         return;
     }
-    printf("%s[TCP]%s Connexion acceptée (socket : %d)\n", COLOR_CYAN, COLOR_RESET, client_sock);
+    // printf("%s[TCP]%s Connexion acceptée (socket : %d)\n", COLOR_CYAN, COLOR_RESET, client_sock);
 
     char buf[MTU];
     int n = receive_message_tcp(client_sock, buf, -1);
@@ -269,7 +265,7 @@ void handle_incoming_tcp(int tcp_sock, PeerList *peers)
         fprintf(stderr, "%s[TCP]%s %sCode inconnu : %d%s\n", COLOR_CYAN, COLOR_RESET, COLOR_RED, request->code, COLOR_RESET);
     }
     free_message(request);
-    printf("%s[TCP]%s Connexion client fermée (socket : %d)\n", COLOR_CYAN, COLOR_RESET, client_sock);
+    // printf("%s[TCP]%s Connexion client fermée (socket : %d)\n", COLOR_CYAN, COLOR_RESET, client_sock);
     close_socket(client_sock);
 }
 

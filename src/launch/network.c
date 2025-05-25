@@ -173,9 +173,6 @@ int accept_tcp_connection(int tcp_sock)
 
 int connect_to_peer(uint8_t ip[16], uint16_t port)
 {
-    // printf("I am going to connect to a peer that has the following adress : ");
-    // print_ipv6_address(ip);
-    printf("Aand the port is : %d\n", port);
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0)
     {

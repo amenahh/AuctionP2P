@@ -43,10 +43,38 @@ void demander_prix_numvente(uint32_t info[2], sale *sales_list, int cmpt_sale)
         printf("%sAucune vente active disponible.%s\n", COLOR_RED, COLOR_RESET);
     }
     printf("====================================================\n\n");
-    printf("%sEntrez un prix : %s", COLOR_GREEN, COLOR_RESET);
-    scanf("%u", &info[0]);
-    printf("%sEntrez le numéro de vente : %s", COLOR_GREEN, COLOR_RESET);
-    scanf("%u", &info[1]);
+    int prix_valide = 0, numvente_valide = 0;
+    while (!prix_valide)
+    {
+        printf("%sEntrez un prix : %s", COLOR_GREEN, COLOR_RESET);
+        if (scanf("%u", &info[0]) != 1)
+        {
+            printf("%sEntrée invalide. Veuillez entrer un nombre entier.%s\n", COLOR_RED, COLOR_RESET);
+            while (getchar() != '\n')
+                ;
+            prix_valide = 0;
+        }
+        else
+        {
+            prix_valide = 1;
+        }
+    }
+    while (!numvente_valide)
+    {
+
+        printf("%sEntrez le numéro de vente : %s", COLOR_GREEN, COLOR_RESET);
+        if (scanf("%u", &info[1]) != 1)
+        {
+            printf("%sEntrée invalide. Veuillez entrer un nombre entier.%s\n", COLOR_RED, COLOR_RESET);
+            while (getchar() != '\n')
+                ;
+            numvente_valide = 0;
+        }
+        else
+        {
+            numvente_valide = 1;
+        }
+    }
 }
 
 void afficher_erreur_commande()
@@ -60,9 +88,23 @@ int inputUserSale(int res, sale *sales_list, int *cmpt_sale, int *vente, int udp
     {
     case 1:
         printf("\n%s[INFO]%s Initialisation d'une vente...\n", COLOR_CYAN, COLOR_RESET);
-        printf("%sEntrez un prix de base : %s", COLOR_LIGHTGREEN, COLOR_RESET);
         int prix;
-        scanf("%u", &prix);
+        int prix_v = 0;
+        while (!prix_v)
+        {
+            printf("%sEntrez un prix de base : %s", COLOR_LIGHTGREEN, COLOR_RESET);
+            if (scanf("%u", &prix) != 1)
+            {
+                printf("%sEntrée invalide. Veuillez entrer un nombre entier.%s\n", COLOR_RED, COLOR_RESET);
+                while (getchar() != '\n')
+                    ;
+                prix_v = 0;
+            }
+            else
+            {
+                prix_v = 1;
+            }
+        }
         sale_start(udp_sock, peers, sales_list, cmpt_sale, prix);
         *vente = 2;
         *last_enchere = time(NULL);
@@ -160,42 +202,30 @@ int verifier_enchere(message *msg_copy, sale *sales_list, time_t *last_enchere, 
             return 0;
         }
 
-        if (consensus_en_cours && vente_consensus == msg_copy->numv)
-        {
-            message *m = rejet_enchere(14, msg_copy->id, msg_copy->numv, msg_copy->prix);
-            char buffer[MTU];
-            int r = struct2buf(m, buffer);
-            int s = send_message_udp_multicast(udp_sock, buffer, r, ENCHERE_IP, ENCHERE_PORT);
-            if (s < 0)
-            {
-                perror("send dans verifier_enchere");
-                free_message(m);
-                return -1;
-            }
-            printf("%s[REFUS]%s Offre concurrente refusée (consensus en cours) pour la vente #%u.\n", COLOR_RED, COLOR_RESET, msg_copy->numv);
-            free_message(m);
-            return 0;
-        }
-
         *last_enchere = time(NULL);
         consensus_en_cours = 1;
         vente_consensus = msg_copy->numv;
-        printf("\n%s[SUCCÈS]%s Nouvelle enchère acceptée pour la vente #%u.\n", COLOR_GREEN, COLOR_RESET, msg_copy->numv);
         encherir_superviseur(msg_copy);
+        message *final[1] = {msg_copy};
+        int c = consensus(udp_sock, final, 1, nombre_peer, peers);
+        if (c < 0)
+        {
+            printf("%s[ERREUR]%s Consensus échoué.\n\n", COLOR_RED, COLOR_RESET);
+            consensus_en_cours = 0;
+            return -1;
+        }
+        else
+        {
+            printf("%s[CONSENSUS]%s Consensus validé.\n\n", COLOR_BLUE, COLOR_RESET);
+        }
+
+        consensus_en_cours = 0;
+        printf("\n%s[SUCCÈS]%s Nouvelle enchère acceptée pour la vente #%u.\n", COLOR_GREEN, COLOR_RESET, msg_copy->numv);
         sale_update(&sales_list[i], msg_copy->prix, msg_copy->id);
         printf("%s[Mise à jour]%s Vente #%u | Prix courant : %s%u%s | Enchérisseur : %s%u%s\n\n",
                COLOR_YELLOW, COLOR_RESET, sales_list[i].num_vente,
                COLOR_LIGHTGREEN, sales_list[i].prix_courant, COLOR_RESET,
                COLOR_LIGHTGREEN, sales_list[i].encherisseur_en_tete, COLOR_RESET);
-
-        message *final[1] = {msg_copy};
-        int c = consensus(udp_sock, final, 1, nombre_peer, peers);
-        if (c < 0)
-            printf("%s[ERREUR]%s Consensus échoué.\n\n", COLOR_RED, COLOR_RESET);
-        else
-            printf("%s[CONSENSUS]%s Consensus validé.\n\n", COLOR_BLUE, COLOR_RESET);
-
-        consensus_en_cours = 0;
     }
     return 0;
 }
@@ -213,7 +243,7 @@ int alerte_fin_enchere(message *msg_copy, sale *sales_list, int udp_sock, time_t
         }
     }
     message *m = finalisation_mess1(sales_list[i].superviseur_id, sales_list[i].num_vente, sales_list[i].prix_courant);
-    char buffer[1024];
+    char buffer[MTU];
     int len = struct2buf(m, buffer);
     if (len < 0)
         return -1;

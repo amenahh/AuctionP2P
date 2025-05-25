@@ -101,9 +101,8 @@ void handle_peer_departure(PeerList *peers, message *msg, char *buffer, struct s
  * @param buffer Buffer contenant le message brut.
  * @param sender_addr Adresse de l'expéditeur.
  * @param udp_sock Socket UDP.
- * @param count Nombre de pairs disparus.
  */
-void handle_disparition(PeerList *peers, message **msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock, size_t count);
+void handle_disparition(PeerList *peers, message **msg, char *buffer, struct sockaddr_in6 sender_addr, int udp_sock);
 
 /**
  * @brief Gère la réception d'une mauvaise enchère (prix trop bas).
