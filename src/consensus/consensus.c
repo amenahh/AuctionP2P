@@ -162,7 +162,7 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
             int pas_rep_cmp = 0;
             for (size_t i = 0; i < peers->count; i++)
             {
-                if (pas_encore_rep(ids, peers->peers[i].id, cmp_rep) == true && peers->peers[i].id != peers->self_id)
+                if (pas_encore_rep(ids, peers->peers[i].id, *cmp_rep) == true && peers->peers[i].id != peers->self_id)
                 {
                     doit_rep[pas_rep_cmp] = peers->peers[i];
                     pas_rep_cmp++;
@@ -174,18 +174,20 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
                 perror("malloc");
                 return -1;
             }
-            int rep_peer = 0;
+            int *rep_peer = malloc(sizeof(int));
+            *rep_peer = 0;
             Peer *disparu = malloc(sizeof(Peer) * total_Peer);
-            int *dispa_cmp = 0;
-            section_g(udp_sock, doit_rep, pas_rep_cmp, ont_rep, &rep_peer, m_pair_Q[0], disparu, &dispa_cmp);
+            int *dispa_cmp = malloc(sizeof(int));
+            *dispa_cmp = 0;
+            section_g(udp_sock, doit_rep, pas_rep_cmp, ont_rep, rep_peer, m_pair_Q[0], disparu, dispa_cmp);
 
-            for (int i = 0; i < rep_peer; i++)
+            for (int i = 0; i < *rep_peer; i++)
             {
 
-                ids[cmp_rep] = ont_rep[i].id;
-                cmp_rep = cmp_rep + 1;
+                ids[*cmp_rep] = ont_rep[i].id;
+                *cmp_rep = *cmp_rep + 1;
             }
-            if (dispa_cmp > 0)
+            if (*dispa_cmp > 0)
             {
                 disparition_peer_lambda(udp_sock, peers->self_id, disparu, dispa_cmp, total_Peer, peers);
             }
@@ -198,11 +200,11 @@ int consensus(int udp_sock, message **m_pair_Q, int nb_mess, int total_Peer, Pee
         else
         {
             // verifier le message
-            bool res = recu->code == 1 && memcmp(buffer, recu->mess, m_pair_Q[0]->lmess) == 0 && pas_encore_rep(ids, recu->id, cmp_rep); //&& strcmp(m_pair_Q->sig,recu->sig)
+            bool res = recu->code == 1 && memcmp(buffer, recu->mess, m_pair_Q[0]->lmess) == 0 && pas_encore_rep(ids, recu->id, *cmp_rep); //&& strcmp(m_pair_Q->sig,recu->sig)
             if (res == true)
             {
-                ids[cmp_rep] = recu->id;
-                cmp_rep = cmp_rep + 1;
+                ids[*cmp_rep] = recu->id;
+                *cmp_rep = *cmp_rep + 1;
                 total++;
             }
             else
